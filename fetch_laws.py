@@ -2,8 +2,10 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urljoin
 
@@ -14,7 +16,7 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.4)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.6)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
@@ -22,8 +24,7 @@ FILTER_VER = 4
 DETAIL_VER = 2
 ADMPP_LOOKBACK_DAYS = 200
 
-SESSION = requests.Session()
-SESSION.headers.update(HEADERS)
+_THREAD_LOCAL = threading.local()
 
 FIRE_KEYWORDS = (
     # 기관·공통
@@ -111,17 +112,36 @@ def now_kst() -> datetime:
     return datetime.now(KST)
 
 
-def http_get(url: str, params: dict | None = None, timeout: int = 30, retries: int = 1) -> requests.Response:
+def log(msg: str) -> None:
+    print(f"[{now_kst().strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def get_session() -> requests.Session:
+    sess = getattr(_THREAD_LOCAL, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        sess.headers.update(HEADERS)
+        _THREAD_LOCAL.session = sess
+    return sess
+
+
+def http_get(
+    url: str,
+    params: dict | None = None,
+    timeout: tuple[int, int] | int = (6, 15),
+    retries: int = 0,
+) -> requests.Response:
     last_err = None
+    sess = get_session()
     for attempt in range(retries + 1):
         try:
-            res = SESSION.get(url, params=params, timeout=timeout)
+            res = sess.get(url, params=params, timeout=timeout)
             res.raise_for_status()
             return res
         except Exception as e:
             last_err = e
             if attempt < retries:
-                time.sleep(1.5)
+                time.sleep(0.8)
     raise last_err
 
 
@@ -225,9 +245,14 @@ def extract_notice_url_key(url: str) -> str:
     return f"{m.group(1).lower()}/{m.group(2)}" if m else ""
 
 
-def fetch_xml(url: str, params: dict, timeout: int = 25) -> tuple[ET.Element | None, str]:
+def fetch_xml(
+    url: str,
+    params: dict,
+    timeout: tuple[int, int] | int = (6, 15),
+    retries: int = 1,
+) -> tuple[ET.Element | None, str]:
     try:
-        res = http_get(url, params=params, timeout=timeout, retries=1)
+        res = http_get(url, params=params, timeout=timeout, retries=retries)
         text = res.text.strip()
         if "<html" in text.lower() or ("인증" in text[:300] and "<" not in text[:50]):
             return None, "API 인증 오류(승인 대기 중이거나 OC 아이디 확인 필요)"
@@ -251,6 +276,7 @@ def classify_equip_group(text: str) -> str:
 
 
 def fetch_law_detail(mst: str, fallback_name: str, category: str) -> dict | None:
+    t0 = time.monotonic()
     body_root, status = fetch_xml(BASE_SERVICE_URL, {
         "OC": LAW_API_OC,
         "target": "law",
@@ -258,7 +284,7 @@ def fetch_law_detail(mst: str, fallback_name: str, category: str) -> dict | None
         "type": "XML",
     })
     if body_root is None:
-        print(f"[본문 조회 실패] {fallback_name}: {status}")
+        log(f"[본문 조회 실패] {fallback_name} ({time.monotonic() - t0:.1f}s): {status}")
         return None
 
     basic = body_root.find("기본정보")
@@ -309,6 +335,7 @@ def fetch_law_detail(mst: str, fallback_name: str, category: str) -> dict | None
                 "new": new_txt or "(삭제)",
             })
 
+    log(f"[법령 상세 완료] {law_name} | diffs={len(diffs)}건 ({time.monotonic() - t0:.1f}s)")
     return {
         "id": f"law-{mst}",
         "category": category,
@@ -326,12 +353,17 @@ def fetch_law_detail(mst: str, fallback_name: str, category: str) -> dict | None
 
 
 def fetch_admrul_detail(seq: str, name: str, prom_dt: str, eff_dt: str, cat: str) -> dict:
-    body_root, _ = fetch_xml(BASE_SERVICE_URL, {
-        "OC": LAW_API_OC,
-        "target": "admrul",
-        "ID": seq,
-        "type": "XML",
-    })
+    body_root, _ = fetch_xml(
+        BASE_SERVICE_URL,
+        {
+            "OC": LAW_API_OC,
+            "target": "admrul",
+            "ID": seq,
+            "type": "XML",
+        },
+        timeout=(6, 12),
+        retries=0,
+    )
     addendum = ""
     reason = f"{name} 최신 발령본 — 상세 제·개정문은 원문보기에서 확인하세요."
     if body_root is not None:
@@ -362,7 +394,7 @@ def fetch_admrul_detail(seq: str, name: str, prom_dt: str, eff_dt: str, cat: str
         "diffs": [],
         "addendum": addendum[:2500] or "행정규칙 부칙은 상단 원문보기에서 확인하세요.",
         "sourceUrl": f"https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq={seq}",
-        "detailVer": DETAIL_VER,
+        "detailVer": DETAIL_VER if body_root is not None else 0,
     }
 
 
@@ -394,7 +426,7 @@ def fetch_admrul_category_all(
     title_keywords: tuple[str, ...],
     cached_by_id: dict[str, dict],
 ) -> tuple[list[dict], bool, str]:
-    """NFPC 또는 NFTC 행정규칙 전체 페이지 수집 및 중복/구버전 정리"""
+    """NFPC 또는 NFTC 행정규칙 전체 페이지 수집 및 병렬 상세조회"""
     deduped: dict[str, ET.Element] = {}
     any_ok = False
     last_err = "OK"
@@ -403,25 +435,32 @@ def fetch_admrul_category_all(
         page = 1
         display = 100
         while page <= 10:
-            root, status = fetch_xml(BASE_SEARCH_URL, {
-                "OC": LAW_API_OC,
-                "target": "admrul",
-                "type": "XML",
-                "query": query,
-                "search": 1,
-                "display": display,
-                "page": page,
-                "sort": "efdes",
-            })
+            t_p = time.monotonic()
+            root, status = fetch_xml(
+                BASE_SEARCH_URL,
+                {
+                    "OC": LAW_API_OC,
+                    "target": "admrul",
+                    "type": "XML",
+                    "query": query,
+                    "search": 1,
+                    "display": display,
+                    "page": page,
+                    "sort": "efdes",
+                },
+                timeout=(6, 15),
+                retries=1,
+            )
             if root is None:
                 last_err = status
-                print(f"[행정규칙 검색 실패] {cat} ({query}, p{page}): {status}")
+                log(f"[행정규칙 검색 실패] {cat} ({query}, p{page}) ({time.monotonic() - t_p:.1f}s): {status}")
                 break
 
             any_ok = True
             items = root.findall("admrul")
             total_raw = re.sub(r"\D", "", root.findtext(".//totalCnt", "") or "")
             total_cnt = int(total_raw) if total_raw else len(items)
+            log(f"[행정규칙 검색] {cat} ({query}, p{page}) | {len(items)}건 / totalCnt={total_cnt} ({time.monotonic() - t_p:.1f}s)")
             if not items:
                 break
 
@@ -449,7 +488,7 @@ def fetch_admrul_category_all(
     selected = []
     skipped_history = 0
     for it in deduped.values():
-        rank, eff_d, prom_d, _ = admrul_sort_key(it)
+        rank, _, _, _ = admrul_sort_key(it)
         if rank == 0:
             skipped_history += 1
             continue
@@ -464,10 +503,11 @@ def fetch_admrul_category_all(
         reverse=True,
     )
 
-    items_out = []
+    slot_results: dict[int, dict] = {}
+    to_fetch: list[tuple[int, str, str, str, str]] = []
     reused_cnt = 0
-    fetched_cnt = 0
-    for it in selected:
+
+    for idx, it in enumerate(selected):
         seq = (it.findtext("행정규칙일련번호") or "").strip()
         name = (it.findtext("행정규칙명") or "").strip()
         prom_dt = format_date(it.findtext("발령일자", ""))
@@ -482,14 +522,31 @@ def fetch_admrul_category_all(
             and cached.get("effectiveDate") == eff_dt
         ):
             reused_cnt += 1
-            items_out.append({**cached, "category": cat, "title": name})
+            slot_results[idx] = {**cached, "category": cat, "title": name}
         else:
-            fetched_cnt += 1
-            items_out.append(fetch_admrul_detail(seq, name, prom_dt, eff_dt, cat))
+            to_fetch.append((idx, seq, name, prom_dt, eff_dt))
 
-    print(
+    if to_fetch:
+        t_d = time.monotonic()
+        log(f"[행정규칙 상세조회 시작] {cat} | 대상 {len(to_fetch)}건 (병렬 5개, 캐시 {reused_cnt}건)")
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            future_map = {
+                ex.submit(fetch_admrul_detail, seq, name, prom_dt, eff_dt, cat): idx
+                for idx, seq, name, prom_dt, eff_dt in to_fetch
+            }
+            done = 0
+            for fut in as_completed(future_map):
+                idx = future_map[fut]
+                slot_results[idx] = fut.result()
+                done += 1
+                if done % 15 == 0 or done == len(to_fetch):
+                    log(f"[행정규칙 상세진행] {cat} | {done}/{len(to_fetch)}건 ({time.monotonic() - t_d:.1f}s)")
+
+    items_out = [slot_results[i] for i in range(len(selected))]
+    ok_detail_cnt = sum(1 for x in items_out if x.get("detailVer") == DETAIL_VER)
+    log(
         f"[행정규칙 전체수집] {cat} | 최종: {len(items_out)}건 "
-        f"(신규조회 {fetched_cnt}건 / 캐시재사용 {reused_cnt}건 / 연혁·폐지 제외 {skipped_history}건)"
+        f"(신규조회 {len(to_fetch)}건 / 캐시재사용 {reused_cnt}건 / 상세성공 {ok_detail_cnt}건 / 연혁·폐지 제외 {skipped_history}건)"
     )
     return items_out, True, last_err
 
@@ -498,6 +555,7 @@ def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], st
     if not LAW_API_OC:
         return [], "LAW_API_OC 시크릿 미설정", set()
 
+    t_all = time.monotonic()
     cached_by_id = {
         item["id"]: item for item in existing_confirmed if item.get("id")
     }
@@ -511,7 +569,11 @@ def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], st
         ("화재의 예방 및 안전관리에 관한 법률 시행령", "기타 법령"),
         ("소방시설공사업법 시행규칙", "기타 법령"),
     ]
-    law_ok_count = 0
+    law_expected_by_cat: dict[str, int] = {}
+    law_ok_by_cat: dict[str, int] = {}
+    for _, cat in law_targets:
+        law_expected_by_cat[cat] = law_expected_by_cat.get(cat, 0) + 1
+
     for q, cat in law_targets:
         root, status = fetch_xml(BASE_SEARCH_URL, {
             "OC": LAW_API_OC,
@@ -523,6 +585,7 @@ def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], st
         })
         if root is None:
             api_status = status
+            log(f"[법령 검색 실패] {q}: {status}")
             continue
 
         items = root.findall("law")
@@ -531,7 +594,7 @@ def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], st
         if chosen is not None:
             mst = chosen.findtext("법령일련번호")
             name = chosen.findtext("법령명한글", q)
-            print(
+            log(
                 f"[법령 선택] {q} | 후보 {len(items)}건(정확일치 {len(exact_matches)}건) "
                 f"→ MST={mst}, 공포={chosen.findtext('공포일자', '')}, 시행={chosen.findtext('시행일자', '')}"
             )
@@ -539,10 +602,11 @@ def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], st
                 detail = fetch_law_detail(mst, name, cat)
                 if detail:
                     results.append(detail)
-                    law_ok_count += 1
-                    ok_categories.add(cat)
-    if law_ok_count == len(law_targets):
-        ok_categories.update({"시행령 별표", "기타 법령"})
+                    law_ok_by_cat[cat] = law_ok_by_cat.get(cat, 0) + 1
+
+    for cat, expected in law_expected_by_cat.items():
+        if law_ok_by_cat.get(cat, 0) == expected:
+            ok_categories.add(cat)
 
     admrul_specs = [
         (("화재안전성능기준", "NFPC"), "NFPC", ("화재안전성능기준", "nfpc")),
@@ -556,6 +620,7 @@ def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], st
         elif api_status == "OK":
             api_status = cat_err
 
+    log(f"[법제처 전체 완료] {len(results)}건 ({time.monotonic() - t_all:.1f}s)")
     return results, api_status, ok_categories
 
 
@@ -746,7 +811,8 @@ def draft_sort_key(item: dict) -> tuple[str, int]:
 
 
 def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
-    """시트 2: 국민참여입법센터 입법예고(ogLmPp) + 행정예고(admpp) 소방 관련 수집"""
+    """시트 2: 국민참여입법센터 입법예고(ogLmPp) + 행정예고(admpp) 빠른 수집"""
+    t_all = time.monotonic()
     today_digits = now.strftime("%Y%m%d")
     st_yd = (now - timedelta(days=ADMPP_LOOKBACK_DAYS)).strftime("%Y%m%d")
     ed_yd = today_digits
@@ -780,27 +846,29 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
     # ── 1) 입법예고 (ogLmPp) ────────────────────────────────────
     og_url = "https://opinion.lawmaking.go.kr/gcom/ogLmPp"
     try:
-        res = http_get(og_url, timeout=30, retries=1)
+        t0 = time.monotonic()
+        res = http_get(og_url, timeout=(6, 15), retries=0)
         ok_types.add("입법예고")
         soup = BeautifulSoup(res.text, "html.parser")
         base_rows, headers = parse_notice_rows(soup, og_url, "입법예고", today_digits)
         page_param = detect_page_param(soup)
         fire_org_code = find_select_option_value(soup, "cptOfiOrgCd", "소방청")
         matched_base = add_if_fire(base_rows)
-        print(
+        log(
             f"[입법센터 기본] 입법예고 | 헤더: {headers} | 원본: {len(base_rows)}건 "
-            f"| 필터통과: {matched_base}건 | 소방청코드: {fire_org_code or '미감지'}"
+            f"| 필터통과: {matched_base}건 | 소방청코드: {fire_org_code or '미감지'} ({time.monotonic() - t0:.1f}s)"
         )
 
-        # 최신 2페이지 보조 확인 (타 부처 건축·방화 입법예고 대비)
-        try:
-            p2 = http_get(og_url, params={page_param: 2}, timeout=25, retries=1)
-            p2_rows, _ = parse_notice_rows(BeautifulSoup(p2.text, "html.parser"), og_url, "입법예고", today_digits)
-            add_if_fire(p2_rows)
-        except Exception as pe:
-            print(f"[입법센터 입법예고 2p 건너뜀] {pe}")
+        if len(base_rows) >= 20:
+            try:
+                t_p2 = time.monotonic()
+                p2 = http_get(og_url, params={page_param: 2}, timeout=(6, 15), retries=0)
+                p2_rows, _ = parse_notice_rows(BeautifulSoup(p2.text, "html.parser"), og_url, "입법예고", today_digits)
+                add_if_fire(p2_rows)
+                log(f"[입법센터 2p] 입법예고 | 원본: {len(p2_rows)}건 ({time.monotonic() - t_p2:.1f}s)")
+            except Exception as pe:
+                log(f"[입법센터 입법예고 2p 건너뜀] {pe}")
 
-        # 실제 폼 파라미터(cptOfiOrgCd / lsNm) 검색
         og_queries: list[tuple[str, dict, str]] = []
         if fire_org_code:
             og_queries.append((f"cptOfiOrgCd={fire_org_code}(소방청)", {"cptOfiOrgCd": fire_org_code}, "소방청"))
@@ -808,6 +876,7 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
             og_queries.append((f"lsNm={kw}", {"lsNm": kw}, ""))
 
         for label, q_params, agency_hint in og_queries:
+            t_q = time.monotonic()
             seen_q: set[str] = set()
             q_raw = 0
             q_added = 0
@@ -817,7 +886,7 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
                 if pg > 1:
                     req_params[page_param] = pg
                 try:
-                    sr = http_get(og_url, params=req_params, timeout=30, retries=1)
+                    sr = http_get(og_url, params=req_params, timeout=(6, 15), retries=0)
                     s_rows, _ = parse_notice_rows(BeautifulSoup(sr.text, "html.parser"), og_url, "입법예고", today_digits)
                     if pg == 1 and s_rows:
                         q_first = f"{s_rows[0]['title'][:30]} ({s_rows[0]['ministry']})"
@@ -830,11 +899,11 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
                     if len(s_rows) < 20:
                         break
                 except Exception as se:
-                    print(f"[입법센터 검색 실패] 입법예고 ({label}, p{pg}): {se}")
+                    log(f"[입법센터 검색 실패] 입법예고 ({label}, p{pg}) ({time.monotonic() - t_q:.1f}s): {se}")
                     break
-            print(f"[입법센터 검색] 입법예고 | {label} | 원본: {q_raw}건 | 신규추가: {q_added}건 | 첫행: {q_first}")
+            log(f"[입법센터 검색] 입법예고 | {label} | 원본: {q_raw}건 | 신규추가: {q_added}건 ({time.monotonic() - t_q:.1f}s) | 첫행: {q_first}")
     except Exception as e:
-        print(f"[입법센터 입법예고 수집 실패] {e}")
+        log(f"[입법센터 입법예고 수집 실패] {e}")
 
     # ── 2) 행정예고 (admpp — 소문자!) ────────────────────────────
     adm_url = "https://opinion.lawmaking.go.kr/gcom/admpp"
@@ -848,7 +917,13 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
         "edYd": ed_yd,
     }
     try:
-        res = http_get(adm_url, params={**adm_base_params, "asndOfiNm": "", "admRulNm": ""}, timeout=30, retries=1)
+        t0 = time.monotonic()
+        res = http_get(
+            adm_url,
+            params={**adm_base_params, "asndOfiNm": "", "admRulNm": ""},
+            timeout=(6, 15),
+            retries=0,
+        )
         ok_types.add("행정예고")
         soup = BeautifulSoup(res.text, "html.parser")
         base_rows, headers = parse_notice_rows(soup, adm_url, "행정예고", today_digits)
@@ -856,12 +931,11 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
         page_param = detect_page_param(soup)
         matched_base = add_if_fire(base_rows)
         first_txt = f"{base_rows[0]['title'][:30]} ({base_rows[0]['ministry']})" if base_rows else "-"
-        print(
+        log(
             f"[입법센터 기본] 행정예고(admpp) | 기간: {st_yd}~{ed_yd} | 헤더: {headers} | 원본: {len(base_rows)}건 "
-            f"| 필터통과: {matched_base}건 | 폼입력: {raw_inputs} | 셀렉트: {raw_selects[:3]} | 첫행: {first_txt}"
+            f"| 필터통과: {matched_base}건 ({time.monotonic() - t0:.1f}s) | 폼입력: {raw_inputs} | 셀렉트: {raw_selects[:3]} | 첫행: {first_txt}"
         )
 
-        # 소관기관 직접 조회 + 행정규칙명 키워드 조회 (47926, 47810, 47512 같은 국립소방연구원 공고 포착)
         adm_queries: list[tuple[str, dict, str]] = [
             ("asndOfiNm=국립소방연구원", {"asndOfiNm": "국립소방연구원", "admRulNm": ""}, "국립소방연구원"),
             ("asndOfiNm=소방청", {"asndOfiNm": "소방청", "admRulNm": ""}, "소방청"),
@@ -871,16 +945,17 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
             ("admRulNm=위험물", {"asndOfiNm": "", "admRulNm": "위험물"}, ""),
         ]
         for label, q_extra, agency_hint in adm_queries:
+            t_q = time.monotonic()
             seen_q = set()
             q_raw = 0
             q_added = 0
             q_first = "-"
-            for pg in range(1, 5):
+            for pg in range(1, 4):
                 req_params = {**adm_base_params, **q_extra}
                 if pg > 1:
                     req_params[page_param] = pg
                 try:
-                    sr = http_get(adm_url, params=req_params, timeout=30, retries=1)
+                    sr = http_get(adm_url, params=req_params, timeout=(6, 15), retries=0)
                     s_rows, _ = parse_notice_rows(BeautifulSoup(sr.text, "html.parser"), adm_url, "행정예고", today_digits)
                     if pg == 1 and s_rows:
                         q_first = f"{s_rows[0]['title'][:30]} ({s_rows[0]['ministry']})"
@@ -890,14 +965,17 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
                     seen_q.update(new_keys)
                     q_raw += len(s_rows)
                     q_added += add_if_fire(s_rows, agency_hint=agency_hint)
+                    if len(s_rows) < 10:
+                        break
                 except Exception as se:
-                    print(f"[입법센터 검색 실패] 행정예고 ({label}, p{pg}): {se}")
+                    log(f"[입법센터 검색 실패] 행정예고 ({label}, p{pg}) ({time.monotonic() - t_q:.1f}s): {se}")
                     break
-            print(f"[입법센터 검색] 행정예고 | {label} | 원본: {q_raw}건 | 신규추가: {q_added}건 | 첫행: {q_first}")
+            log(f"[입법센터 검색] 행정예고 | {label} | 원본: {q_raw}건 | 신규추가: {q_added}건 ({time.monotonic() - t_q:.1f}s) | 첫행: {q_first}")
     except Exception as e:
-        print(f"[입법센터 행정예고 수집 실패] {e}")
+        log(f"[입법센터 행정예고 수집 실패] {e}")
 
     notices.sort(key=draft_sort_key, reverse=True)
+    log(f"[입법센터 전체 완료] {len(notices)}건 ({time.monotonic() - t_all:.1f}s)")
     return notices[:150], ok_types
 
 
@@ -914,7 +992,7 @@ def load_existing_data() -> dict:
         with open(DATA_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
     except Exception as e:
-        print(f"[기존 data.json 로드 실패 — 새로 생성] {e}")
+        log(f"[기존 data.json 로드 실패 — 새로 생성] {e}")
         return {}
 
 
@@ -926,18 +1004,24 @@ def merge_with_archive(
     ok_draft_types: set[str],
     today_str: str,
 ) -> tuple[list[dict], list[dict], list[dict]]:
-    prev_confirmed = existing.get("confirmedLaws", [])
-    prev_drafts = existing.get("draftNotices", [])
-    prev_archive = existing.get("archivedItems", [])
+    prev_confirmed = existing.get("confirmedLaws") or []
+    prev_drafts = existing.get("draftNotices") or []
+    prev_archive = existing.get("archivedItems") or []
 
-    # 카테고리별 장애 시 해당 카테고리의 기존 데이터를 보호
+    # 카테고리별 장애 시 해당 카테고리의 기존 데이터를 보호 (부분 성공 시 중복 방지)
     final_confirmed = list(new_confirmed)
     if new_confirmed:
+        new_confirmed_ids = {item["id"] for item in new_confirmed}
+        new_confirmed_titles = {norm_text(item.get("title")) for item in new_confirmed}
         for old_item in prev_confirmed:
-            if old_item.get("category") not in ok_categories:
+            if (
+                old_item.get("category") not in ok_categories
+                and old_item.get("id") not in new_confirmed_ids
+                and norm_text(old_item.get("title")) not in new_confirmed_titles
+            ):
                 final_confirmed.append(old_item)
     else:
-        final_confirmed = prev_confirmed
+        final_confirmed = list(prev_confirmed)
 
     # 입법예고 / 행정예고 중 수집에 실패한 쪽만 기존 소방 항목 유지
     final_drafts = list(new_drafts)
@@ -1015,19 +1099,30 @@ def merge_with_archive(
 
 
 def main():
+    t_start = time.monotonic()
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
+    attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
+    log("fetch_laws.py v1.6 시작")
     existing = load_existing_data()
 
-    new_confirmed, api_status, ok_categories = fetch_confirmed_laws(existing.get("confirmedLaws", []))
+    new_confirmed, api_status, ok_categories = fetch_confirmed_laws(existing.get("confirmedLaws") or [])
     new_drafts, ok_draft_types = fetch_opinion_notices(now)
 
     final_confirmed, final_drafts, archived_items = merge_with_archive(
         existing, new_confirmed, ok_categories, new_drafts, ok_draft_types, today_str
     )
 
+    has_fresh_data = bool(new_confirmed) or bool(ok_draft_types)
+    display_updated_at = (
+        attempt_at_str
+        if has_fresh_data
+        else (existing.get("updatedAt") or attempt_at_str)
+    )
+
     payload = {
-        "updatedAt": now.strftime("%Y.%m.%d %H:%M KST"),
+        "updatedAt": display_updated_at,
+        "lastAttemptAt": attempt_at_str,
         "apiStatus": api_status if new_confirmed else f"기존 데이터 유지 ({api_status})",
         "confirmedLaws": final_confirmed,
         "draftNotices": final_drafts,
@@ -1036,9 +1131,9 @@ def main():
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
 
-    print(
-        f"완료 | 상태: {payload['apiStatus']} | "
-        f"확정: {len(final_confirmed)}건 | 예고: {len(final_drafts)}건 | 누적 아카이브: {len(archived_items)}건"
+    log(
+        f"완료 | 총 {time.monotonic() - t_start:.1f}s | 기준시각: {display_updated_at} | 시도시각: {attempt_at_str} | "
+        f"상태: {payload['apiStatus']} | 확정: {len(final_confirmed)}건 | 예고: {len(final_drafts)}건 | 누적 아카이브: {len(archived_items)}건"
     )
 
 
