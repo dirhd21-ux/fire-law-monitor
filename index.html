@@ -18,8 +18,9 @@
       --amber: #b45309;
       --amber-soft: #fffbeb;
       --amber-border: #fde68a;
-      --green: #15803d;
-      --green-soft: #f0fdf4;
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
+      --purple-border: #ddd6fe;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -60,10 +61,11 @@
       border-bottom: 1px solid var(--border);
       padding: 0 24px;
       display: flex;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .sheet-tab {
-      padding: 14px 18px;
+      padding: 14px 16px;
       font-size: 14px;
       font-weight: 600;
       color: var(--muted);
@@ -74,6 +76,7 @@
     }
     .sheet-tab.active-confirmed { color: var(--primary); border-bottom-color: var(--primary); }
     .sheet-tab.active-draft { color: var(--amber); border-bottom-color: var(--amber); }
+    .sheet-tab.active-archive { color: var(--purple); border-bottom-color: var(--purple); }
     .count-badge {
       font-size: 11px;
       padding: 2px 7px;
@@ -99,6 +102,7 @@
     }
     .banner-box.info { background: var(--primary-soft); color: #1e40af; border: 1px solid #bfdbfe; }
     .banner-box.warn { background: var(--amber-soft); color: #92400e; border: 1px solid var(--amber-border); }
+    .banner-box.archive { background: var(--purple-soft); color: #5b21b6; border: 1px solid var(--purple-border); }
 
     /* Toolbar */
     .toolbar {
@@ -124,6 +128,7 @@
     }
     .chip:hover { border-color: #94a3b8; }
     .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chip.active-purple { background: var(--purple); color: #fff; border-color: var(--purple); }
     .chip.quick { border-color: #93c5fd; color: #1d4ed8; background: #eff6ff; }
     .chip.quick.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
     .chip.retro { border-color: #fca5a5; color: #b91c1c; background: #fef2f2; }
@@ -169,6 +174,7 @@
     .list-item:hover { background: #f8fafc; }
     .list-item.selected { background: var(--primary-soft); border-left: 4px solid var(--primary); padding-left: 12px; }
     .list-item.selected-draft { background: var(--amber-soft); border-left: 4px solid var(--amber); padding-left: 12px; }
+    .list-item.selected-archive { background: var(--purple-soft); border-left: 4px solid var(--purple); padding-left: 12px; }
     .item-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
     .badge {
       font-size: 11px;
@@ -182,8 +188,10 @@
     .b-grace { background: #fef3c7; color: #92400e; }
     .b-new { background: #dcfce7; color: #166534; }
     .b-draft { background: #ffedd5; color: #c2410c; }
+    .b-arch-law { background: #ede9fe; color: #5b21b6; }
+    .b-arch-draft { background: #fce7f3; color: #9d174d; }
     .item-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
-    .item-dates { font-size: 12px; color: var(--muted); display: flex; gap: 12px; }
+    .item-dates { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
 
     /* Detail Panel */
     .detail-panel {
@@ -216,6 +224,17 @@
       white-space: nowrap;
     }
     .btn-link:hover { background: #334155; }
+
+    /* Archive Notice inside Detail */
+    .archive-strip {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--purple-soft);
+      border: 1px solid var(--purple-border);
+      color: #5b21b6;
+      font-size: 13px;
+    }
 
     /* 3-Column Meta Cards */
     .meta-grid {
@@ -301,14 +320,14 @@
       padding: 1px 4px;
       border-radius: 4px;
     }
-    .empty-state { padding: 48px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+    .empty-state { padding: 48px 20px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.7; }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <h1>소방 법령·화재안전기준 개정 모니터</h1>
-      <p>특정소방대상물 소방설계 실무용 · 법제처 확정 기준(시트 1) / 국민참여입법센터 예고 참고(시트 2)</p>
+      <p>특정소방대상물 소방설계 실무용 · 시트 1(법제처 확정) / 시트 2(입법예고 참고) / 시트 3(밀린 이력 누적)</p>
     </div>
     <div class="meta-bar">
       <span id="updatedAtText">업데이트 확인 중...</span>
@@ -318,17 +337,20 @@
 
   <nav class="sheet-tabs">
     <button id="tabConfirmed" class="sheet-tab active-confirmed" onclick="switchSheet('confirmed')">
-      시트 1 · 법제처 확정 법령·기준 (전·후 비교)
+      시트 1 · 법제처 확정 법령·기준
       <span id="countConfirmed" class="count-badge">0</span>
     </button>
     <button id="tabDraft" class="sheet-tab" onclick="switchSheet('draft')">
-      시트 2 · 국민참여입법센터 (입법·행정예고 참고)
+      시트 2 · 국민참여입법센터 (예고 참고)
       <span id="countDraft" class="count-badge">0</span>
+    </button>
+    <button id="tabArchive" class="sheet-tab" onclick="switchSheet('archive')">
+      시트 3 · 지난 이력 (누적 아카이브)
+      <span id="countArchive" class="count-badge">0</span>
     </button>
   </nav>
 
   <div id="topBanner" class="banner"></div>
-
   <section id="toolbar" class="toolbar"></section>
 
   <main class="workspace">
@@ -337,7 +359,6 @@
   </main>
 
   <script>
-    // 첫 자동 수집 전(또는 API 승인 대기 중) 미리보기 샘플 데이터
     const FALLBACK_DATA = {
       updatedAt: "미리보기 모드 (첫 수집 전)",
       apiStatus: "DEMO",
@@ -350,400 +371,18 @@
           promulgationDate: "2026.11.12",
           effectiveDate: "2026.12.01",
           applyType: "유예기간",
-          reason: "지하주차장 및 전기차 충전구역 화재 확산 방지를 위해 스프링클러설비 및 소화설비 설치 대상을 확대하고, 지하층 비상경보·소화활동설비 기준을 명확히 정비함.",
+          reason: "지하주차장 및 전기차 충전구역 화재 확산 방지를 위해 스프링클러설비 및 소화설비 설치 대상을 확대함.",
           diffs: [
             {
               article: "[별표 4] 1. 소화설비 — 라. 스프링클러설비",
               equipGroup: "소화설비",
               old: "지하주차장 바닥면적 합계 1,000㎡ 이상인 것에 설치한다.",
               new: "지하주차장 바닥면적 합계 500㎡ 이상이거나 전기차 충전시설이 3기 이상 설치된 층에 설치한다."
-            },
-            {
-              article: "[별표 4] 2. 경보설비 — 가. 자동화재탐지설비",
-              equipGroup: "경보설비",
-              old: "연면적 1,000㎡ 이상인 근린생활시설 및 복합건축물에 설치한다.",
-              new: "연면적 600㎡ 이상인 근린생활시설, 복합건축물 및 지하 전기차 충전구역에 아날로그 감지기를 포함하여 설치한다."
             }
           ],
-          addendum: "부칙 <대통령령 제34500호>\n제1조(시행일) 이 영은 2026년 12월 1일부터 시행한다.\n제2조(적용례) [별표 4] 개정규정은 이 영 시행 이후 건축허가 또는 착공신고를 신청하는 특정소방대상물부터 적용한다.\n제3조(경과조치) 종전의 규정에 따라 건축허가를 받은 대상물은 시행일부터 1년 이내 유예기간을 둔다.",
+          addendum: "부칙\n제1조(시행일) 이 영은 2026년 12월 1일부터 시행한다.\n제2조(경과조치) 종전의 규정에 따라 건축허가를 받은 대상물은 시행일부터 1년 이내 유예기간을 둔다.",
           sourceUrl: "https://www.law.go.kr/법령/소방시설설치및관리에관한법률시행령"
-        },
-        {
-          id: "sample-annex-2",
-          category: "시행령 별표",
-          title: "소방시설 설치 및 관리에 관한 법률 시행령 [별표 2] 특정소방대상물",
-          annexTags: ["별표 2"],
-          promulgationDate: "2026.10.22",
-          effectiveDate: "2027.01.01",
-          applyType: "신규적용",
-          reason: "데이터센터 및 대형 물류창고의 용도 분류를 세분화하여 특정소방대상물 적용 오류를 방지함.",
-          diffs: [
-            {
-              article: "[별표 2] 18. 창고시설 및 데이터센터",
-              equipGroup: "기타",
-              old: "창고시설: 물품저장시설로서 연면적 1,000㎡ 이상인 것",
-              new: "창고시설 및 데이터센터: 물품저장시설 또는 전산실 바닥면적 합계 500㎡ 이상인 데이터센터"
-            }
-          ],
-          addendum: "부칙\n제1조(시행일) 이 영은 2027년 1월 1일부터 시행한다.\n제2조(적용례) 이 영 시행 이후 신축·증축·용도변경하는 특정소방대상물부터 적용한다.",
-          sourceUrl: "https://www.law.go.kr/법령/소방시설설치및관리에관한법률시행령"
-        },
-        {
-          id: "sample-nfpc-103",
-          category: "NFPC",
-          title: "스프링클러설비의 화재안전성능기준(NFPC 103)",
-          annexTags: [],
-          promulgationDate: "2026.11.05",
-          effectiveDate: "2026.12.01",
-          applyType: "소급적용",
-          reason: "지하층 및 노유자시설 초기 소화 성능 확보를 위해 조기반응형 헤드 설치 범위를 확대하고 기존 시설에 대한 보완 규정을 신설함.",
-          diffs: [
-            {
-              article: "제10조(헤드의 설치기준)",
-              equipGroup: "소화설비",
-              old: "노유자시설 거실에는 표준반응형 또는 조기반응형 헤드를 설치할 수 있다.",
-              new: "노유자시설 거실 및 지하 전기차 충전구역에는 조기반응형 스프링클러헤드를 의무적으로 설치하여야 한다."
-            }
-          ],
-          addendum: "부칙 <소방청고시>\n제1조(시행일) 2026년 12월 1일부터 시행한다.\n제2조(기존 특정소방대상물에 대한 소급적용) 노유자시설에 대해서는 기존 특정소방대상물에도 시행일부터 2년 이내에 소급적용한다.",
-          sourceUrl: "https://www.law.go.kr/행정규칙/스프링클러설비의화재안전성능기준(NFPC103)"
         }
       ],
-      draftNotices: [
-        {
-          id: "sample-draft-1",
-          type: "행정예고",
-          title: "자동화재탐지설비 및 시각경보장치의 화재안전성능기준(NFPC 203) 일부개정고시안 행정예고",
-          ministry: "소방청",
-          period: "2026.12.02 ~ 2026.12.22",
-          status: "의견수렴중",
-          summary: "비화재보 저감을 위해 숙박시설 및 공동주택의 감지기 선정 기준을 강화하는 예고안입니다. 확정 전이므로 참고용으로만 확인하세요.",
-          sourceUrl: "https://opinion.lawmaking.go.kr/gcom/admPp"
-        }
-      ]
-    };
-
-    const state = {
-      sheet: "confirmed",
-      data: FALLBACK_DATA,
-      isDemo: true,
-      category: "전체",
-      quickAnnex: null, // '별표 2' | '별표 4' | null
-      onlyRetroOrGrace: false,
-      search: "",
-      selectedId: null,
-      equipFilter: "전체"
-    };
-
-    function escapeHtml(str) {
-      return (str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    // 단어 단위 자동 전·후 비교 (좌측: 회색 취소선 / 우측: 빨간색 강조)
-    function computeWordDiff(oldText, newText) {
-      const a = (oldText || "").split(/(\s+)/);
-      const b = (newText || "").split(/(\s+)/);
-      if (a.length * b.length > 40000) {
-        return {
-          oldHtml: `<span class="del">${escapeHtml(oldText)}</span>`,
-          newHtml: `<span class="ins">${escapeHtml(newText)}</span>`
-        };
-      }
-      const m = a.length, n = b.length;
-      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
-      for (let i = m - 1; i >= 0; i--) {
-        for (let j = n - 1; j >= 0; j--) {
-          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-        }
-      }
-      let i = 0, j = 0, oldHtml = "", newHtml = "";
-      while (i < m && j < n) {
-        if (a[i] === b[j]) {
-          const esc = escapeHtml(a[i]);
-          oldHtml += esc;
-          newHtml += esc;
-          i++; j++;
-        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-          oldHtml += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]);
-          i++;
-        } else {
-          newHtml += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]);
-          j++;
-        }
-      }
-      while (i < m) { oldHtml += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]); i++; }
-      while (j < n) { newHtml += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]); j++; }
-      return { oldHtml, newHtml };
-    }
-
-    function highlightAddendum(text) {
-      const keywords = /(소급적용|소급|유예기간|유예|경과조치|기존 특정소방대상물|건축허가|착공신고|\d+년 이내|\d+개월 이내)/g;
-      return escapeHtml(text || "").replace(keywords, '<span class="hl-kw">$1</span>');
-    }
-
-    function getApplyBadgeClass(type) {
-      if (type === "소급적용") return "b-retro";
-      if (type === "유예기간") return "b-grace";
-      return "b-new";
-    }
-
-    function getFilteredList() {
-      const q = state.search.trim().toLowerCase();
-      if (state.sheet === "confirmed") {
-        return (state.data.confirmedLaws || []).filter(item => {
-          if (state.quickAnnex) {
-            const hasTag = (item.annexTags || []).includes(state.quickAnnex) || item.title.includes(state.quickAnnex);
-            if (!hasTag) return false;
-          }
-          if (state.category !== "전체" && item.category !== state.category) return false;
-          if (state.onlyRetroOrGrace && !["소급적용", "유예기간"].includes(item.applyType)) return false;
-          if (q && !(item.title + " " + item.reason + " " + item.addendum).toLowerCase().includes(q)) return false;
-          return true;
-        });
-      }
-      return (state.data.draftNotices || []).filter(item => {
-        if (q && !(item.title + " " + item.ministry + " " + item.summary).toLowerCase().includes(q)) return false;
-        return true;
-      });
-    }
-
-    function switchSheet(sheet) {
-      state.sheet = sheet;
-      state.selectedId = null;
-      state.equipFilter = "전체";
-      render();
-    }
-
-    function render() {
-      // Header & Tabs
-      document.getElementById("updatedAtText").textContent = `기준: ${state.data.updatedAt || "-"}`;
-      const pill = document.getElementById("statusPill");
-      if (state.isDemo) {
-        pill.textContent = "미리보기(수집 전)";
-        pill.className = "status-pill demo";
-      } else {
-        pill.textContent = "실시간 연동됨";
-        pill.className = "status-pill live";
-      }
-
-      document.getElementById("countConfirmed").textContent = (state.data.confirmedLaws || []).length;
-      document.getElementById("countDraft").textContent = (state.data.draftNotices || []).length;
-      document.getElementById("tabConfirmed").className = "sheet-tab" + (state.sheet === "confirmed" ? " active-confirmed" : "");
-      document.getElementById("tabDraft").className = "sheet-tab" + (state.sheet === "draft" ? " active-draft" : "");
-
-      // Banner
-      const bannerEl = document.getElementById("topBanner");
-      if (state.sheet === "draft") {
-        bannerEl.innerHTML = `<div class="banner-box warn"><strong>참고용 시트:</strong> 입법·행정예고는 의견 수렴 중 변경되거나 미공포될 수 있습니다. 실제 소방설계 적용 기준은 반드시 <strong>시트 1(법제처 확정)</strong>을 확인하세요.</div>`;
-      } else if (state.isDemo) {
-        bannerEl.innerHTML = `<div class="banner-box info">아직 첫 자동 수집 전이거나 법제처 API 승인 대기 중이라 <strong>미리보기 샘플</strong>을 표시 중입니다. GitHub <strong>Actions → Update Fire Laws → Run workflow</strong>를 실행하면 실제 법령 데이터로 바뀝니다.</div>`;
-      } else {
-        bannerEl.innerHTML = "";
-      }
-
-      // Toolbar
-      const toolbarEl = document.getElementById("toolbar");
-      if (state.sheet === "confirmed") {
-        const cats = ["전체", "시행령 별표", "NFPC", "NFTC", "기타 법령"];
-        toolbarEl.innerHTML = `
-          <div class="filter-group">
-            <button class="chip quick ${state.quickAnnex === '별표 2' ? 'active' : ''}" onclick="toggleQuickAnnex('별표 2')">[별표 2] 특정소방대상물</button>
-            <button class="chip quick ${state.quickAnnex === '별표 4' ? 'active' : ''}" onclick="toggleQuickAnnex('별표 4')">[별표 4] 소방시설의 종류</button>
-            <button class="chip retro ${state.onlyRetroOrGrace ? 'active' : ''}" onclick="toggleRetro()">소급·유예만 보기</button>
-            <span style="color:#cbd5e1">|</span>
-            ${cats.map(c => `<button class="chip ${state.category === c ? 'active' : ''}" onclick="setCategory('${c}')">${c}</button>`).join("")}
-          </div>
-          <input class="search-input" type="search" placeholder="법령명·설비·부칙 키워드 검색..." value="${escapeHtml(state.search)}" oninput="setSearch(this.value)" />
-        `;
-      } else {
-        toolbarEl.innerHTML = `
-          <div class="filter-group"><span style="font-size:13px;color:#92400e;font-weight:600;">국민참여입법센터 '소방' 키워드 최신 입법·행정예고 목록</span></div>
-          <input class="search-input" type="search" placeholder="예고안 제목 검색..." value="${escapeHtml(state.search)}" oninput="setSearch(this.value)" />
-        `;
-      }
-
-      // List & Detail
-      const list = getFilteredList();
-      if (!state.selectedId || !list.some(x => x.id === state.selectedId)) {
-        state.selectedId = list.length ? list[0].id : null;
-      }
-      renderList(list);
-      renderDetail(list.find(x => x.id === state.selectedId));
-    }
-
-    function renderList(list) {
-      const el = document.getElementById("listPanel");
-      if (!list.length) {
-        el.innerHTML = `<div class="empty-state">조건에 맞는 항목이 없습니다.</div>`;
-        return;
-      }
-      if (state.sheet === "confirmed") {
-        el.innerHTML = list.map(item => `
-          <div class="list-item ${item.id === state.selectedId ? 'selected' : ''}" onclick="selectItem('${item.id}')">
-            <div class="item-badges">
-              <span class="badge b-cat">${escapeHtml(item.category)}</span>
-              ${(item.annexTags || []).map(t => `<span class="badge b-annex">${escapeHtml(t)}</span>`).join("")}
-              <span class="badge ${getApplyBadgeClass(item.applyType)}">${escapeHtml(item.applyType)}</span>
-            </div>
-            <div class="item-title">${escapeHtml(item.title)}</div>
-            <div class="item-dates">
-              <span>공포 ${escapeHtml(item.promulgationDate)}</span>
-              <span>시행 ${escapeHtml(item.effectiveDate)}</span>
-            </div>
-          </div>
-        `).join("");
-      } else {
-        el.innerHTML = list.map(item => `
-          <div class="list-item ${item.id === state.selectedId ? 'selected-draft' : ''}" onclick="selectItem('${item.id}')">
-            <div class="item-badges">
-              <span class="badge b-draft">${escapeHtml(item.type || '예고')}</span>
-              <span class="badge b-cat">${escapeHtml(item.status || '의견수렴중')}</span>
-            </div>
-            <div class="item-title">${escapeHtml(item.title)}</div>
-            <div class="item-dates">
-              <span>${escapeHtml(item.ministry)}</span>
-              <span>${escapeHtml(item.period)}</span>
-            </div>
-          </div>
-        `).join("");
-      }
-    }
-
-    function renderDetail(item) {
-      const el = document.getElementById("detailPanel");
-      if (!item) {
-        el.innerHTML = `<div class="empty-state">좌측 목록에서 확인할 법령을 선택하세요.</div>`;
-        return;
-      }
-
-      if (state.sheet === "draft") {
-        el.innerHTML = `
-          <div class="detail-header">
-            <div>
-              <div class="item-badges">
-                <span class="badge b-draft">${escapeHtml(item.type || '입법·행정예고')}</span>
-                <span class="badge b-cat">${escapeHtml(item.ministry)}</span>
-                <span class="badge b-grace">${escapeHtml(item.status || '의견수렴중')}</span>
-              </div>
-              <h2 class="detail-title">${escapeHtml(item.title)}</h2>
-            </div>
-            <a class="btn-link" href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">입법센터 원문보기 ↗</a>
-          </div>
-          <div class="meta-grid">
-            <div class="meta-card"><div class="meta-label">예고 기간</div><div class="meta-value">${escapeHtml(item.period)}</div></div>
-            <div class="meta-card"><div class="meta-label">소관 부처</div><div class="meta-value">${escapeHtml(item.ministry)}</div></div>
-            <div class="meta-card"><div class="meta-label">확정 여부</div><div class="meta-value" style="color:#b45309">미확정 (참고용)</div></div>
-          </div>
-          <div class="section">
-            <div class="section-head"><h3 class="section-title">예고 안내</h3></div>
-            <div class="reason-box" style="border-left-color:#f59e0b;background:#fffbeb;">${escapeHtml(item.summary)}</div>
-          </div>
-        `;
-        return;
-      }
-
-      const diffs = item.diffs || [];
-      const equipGroups = ["전체", ...new Set(diffs.map(d => d.equipGroup).filter(Boolean))];
-      const visibleDiffs = state.equipFilter === "전체" ? diffs : diffs.filter(d => d.equipGroup === state.equipFilter);
-
-      el.innerHTML = `
-        <div class="detail-header">
-          <div>
-            <div class="item-badges">
-              <span class="badge b-cat">${escapeHtml(item.category)}</span>
-              ${(item.annexTags || []).map(t => `<span class="badge b-annex">${escapeHtml(t)}</span>`).join("")}
-              <span class="badge ${getApplyBadgeClass(item.applyType)}">${escapeHtml(item.applyType)}</span>
-            </div>
-            <h2 class="detail-title">${escapeHtml(item.title)}</h2>
-          </div>
-          <a class="btn-link" href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">법제처 원문보기 ↗</a>
-        </div>
-
-        <div class="meta-grid">
-          <div class="meta-card">
-            <div class="meta-label">공포일 (발령일)</div>
-            <div class="meta-value">${escapeHtml(item.promulgationDate)}</div>
-          </div>
-          <div class="meta-card">
-            <div class="meta-label">시행예정일 (시행일)</div>
-            <div class="meta-value" style="color:#1d4ed8">${escapeHtml(item.effectiveDate)}</div>
-          </div>
-          <div class="meta-card">
-            <div class="meta-label">적용 기준 (부칙)</div>
-            <div class="meta-value">
-              <span>${escapeHtml(item.applyType)}</span>
-              <button class="jump-btn" onclick="document.getElementById('addendumSec').scrollIntoView({behavior:'smooth'})">부칙 원문 바로보기 ↓</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="section">
-          <div class="section-head"><h3 class="section-title">개정 이유 요약</h3></div>
-          <div class="reason-box">${escapeHtml(item.reason)}</div>
-        </div>
-
-        <div class="section">
-          <div class="section-head">
-            <h3 class="section-title">신·구조문 전·후 비교표 <span style="font-size:12px;font-weight:500;color:#dc2626">(바뀐 부분 빨간색 표시)</span></h3>
-            ${equipGroups.length > 2 ? `
-              <div class="filter-group">
-                ${equipGroups.map(g => `<button class="chip ${state.equipFilter === g ? 'active' : ''}" onclick="setEquipFilter('${g}')">${g}</button>`).join("")}
-              </div>
-            ` : ""}
-          </div>
-          ${visibleDiffs.length ? `
-            <table class="diff-table">
-              <thead><tr><th>개정 전 (현행)</th><th>개정 후 (확정)</th></tr></thead>
-              <tbody>
-                ${visibleDiffs.map(d => {
-                  const { oldHtml, newHtml } = computeWordDiff(d.old, d.new);
-                  return `
-                    <tr class="diff-article-row"><td colspan="2">${escapeHtml(d.article)}</td></tr>
-                    <tr><td>${oldHtml}</td><td>${newHtml}</td></tr>
-                  `;
-                }).join("")}
-              </tbody>
-            </table>
-          ` : `
-            <div class="reason-box" style="border-left-color:#94a3b8;">API에서 별도 신구법비교 조문이 제공되지 않는 행정규칙(NFPC/NFTC)이거나 최근 개정 비교표가 없습니다. 상단 <strong>법제처 원문보기 ↗</strong>에서 제·개정문 원문을 확인하세요.</div>
-          `}
-        </div>
-
-        <div id="addendumSec" class="section">
-          <div class="section-head"><h3 class="section-title">부칙 원문 체크 (소급적용 · 유예기간 · 경과조치)</h3></div>
-          <div class="addendum-box">${highlightAddendum(item.addendum)}</div>
-        </div>
-      `;
-    }
-
-    function setCategory(c) { state.category = c; state.quickAnnex = null; render(); }
-    function toggleQuickAnnex(a) { state.quickAnnex = state.quickAnnex === a ? null : a; state.category = "전체"; render(); }
-    function toggleRetro() { state.onlyRetroOrGrace = !state.onlyRetroOrGrace; render(); }
-    function setSearch(v) { state.search = v; render(); }
-    function selectItem(id) { state.selectedId = id; state.equipFilter = "전체"; render(); }
-    function setEquipFilter(g) { state.equipFilter = g; render(); }
-
-    async function init() {
-      try {
-        const res = await fetch(`./data.json?t=${Date.now()}`);
-        if (res.ok) {
-          const json = await res.json();
-          if ((json.confirmedLaws && json.confirmedLaws.length) || (json.draftNotices && json.draftNotices.length)) {
-            state.data = json;
-            state.isDemo = false;
-          }
-        }
-      } catch (e) {
-        // data.json 생성 전에는 미리보기 모드 유지
-      }
-      render();
-    }
-
-    init();
-  </script>
-</body>
-</html>
+      draftNotices: [],
+      archivedItems: []
