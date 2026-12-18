@@ -16,15 +16,20 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.6)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.7)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
+MAX_DIRECT_DIFFS = 30
 FILTER_VER = 4
-DETAIL_VER = 2
+DETAIL_VER = 3
 ADMPP_LOOKBACK_DAYS = 200
 
 _THREAD_LOCAL = threading.local()
+
+_ADMRUL_HEADING_RE = re.compile(
+    r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?|\d+(?:\.\d+){1,3})(?=\s+[가-힣(]|\(|$)"
+)
 
 FIRE_KEYWORDS = (
     # 기관·공통
@@ -171,6 +176,10 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
+def normalize_for_diff(text: str) -> str:
+    return re.sub(r"\s+", " ", clean_text(text)).strip()
+
+
 def detect_apply_type(text: str) -> str:
     if not text:
         return "신규적용"
@@ -193,6 +202,15 @@ def get_combined_text(root: ET.Element, xpaths: list[str]) -> str:
         if parts:
             return "\n".join(parts)
     return ""
+
+
+def has_ancestor(elem: ET.Element, parent_map: dict[ET.Element, ET.Element], tags: set[str]) -> bool:
+    cur = parent_map.get(elem)
+    while cur is not None:
+        if cur.tag in tags:
+            return True
+        cur = parent_map.get(cur)
+    return False
 
 
 def pick_latest_addendum(body_root: ET.Element, prom_digits: str) -> str:
@@ -275,7 +293,342 @@ def classify_equip_group(text: str) -> str:
     return "기타"
 
 
-def fetch_law_detail(mst: str, fallback_name: str, category: str) -> dict | None:
+def extract_law_articles(body_root: ET.Element) -> list[tuple[str, str, str]]:
+    """법령 XML 본문에서 (조문키, 조문제목, 조문본문) 목록 추출"""
+    articles: list[tuple[str, str, str]] = []
+    for unit in body_root.findall(".//조문단위"):
+        kind = (unit.findtext("조문여부") or "").strip()
+        if kind == "전문":
+            continue
+        jo_no = (unit.findtext("조문번호") or "").strip()
+        jo_sub = (unit.findtext("조문가지번호") or "").strip()
+        jo_title = (unit.findtext("조문제목") or "").strip()
+
+        lines: list[str] = []
+        jo_txt = get_full_text(unit.find("조문내용"))
+        if jo_txt:
+            lines.append(jo_txt)
+        for hang in unit.findall("항"):
+            hang_txt = get_full_text(hang.find("항내용"))
+            if hang_txt:
+                lines.append(hang_txt)
+            for ho in hang.findall("호"):
+                ho_txt = get_full_text(ho.find("호내용"))
+                if ho_txt:
+                    lines.append(ho_txt)
+                for mok in ho.findall("목"):
+                    mok_txt = get_full_text(mok.find("목내용"))
+                    if mok_txt:
+                        lines.append(mok_txt)
+        for ho in unit.findall("호"):
+            ho_txt = get_full_text(ho.find("호내용"))
+            if ho_txt:
+                lines.append(ho_txt)
+            for mok in ho.findall("목"):
+                mok_txt = get_full_text(mok.find("목내용"))
+                if mok_txt:
+                    lines.append(mok_txt)
+
+        full_body = clean_text("\n".join(lines))
+        if not full_body:
+            continue
+
+        if jo_no:
+            key = f"제{jo_no}조의{jo_sub}" if (jo_sub and jo_sub != "0") else f"제{jo_no}조"
+            header = f"{key}({jo_title})" if jo_title else key
+        else:
+            first_line = full_body.splitlines()[0][:60]
+            m = re.match(r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?)", first_line)
+            key = re.sub(r"\s+", "", m.group(1)) if m else first_line[:30]
+            header = first_line
+
+        articles.append((key, header, full_body))
+    return articles
+
+
+def extract_admrul_sections(body_root: ET.Element) -> list[tuple[str, str, str]]:
+    """행정규칙(NFPC/NFTC) XML 본문에서 조문·항목별 텍스트 추출 (부칙·별표 제외)"""
+    parent_map = {child: parent for parent in body_root.iter() for child in parent}
+    skip_tags = {"부칙", "별표", "별지", "서식", "개정이유", "제개정이유"}
+    raw_lines: list[str] = []
+
+    for el in body_root.findall(".//조문내용"):
+        if has_ancestor(el, parent_map, skip_tags):
+            continue
+        txt = get_full_text(el)
+        if txt:
+            raw_lines.extend(line.strip() for line in txt.splitlines() if line.strip())
+
+    if not raw_lines:
+        for el in body_root.findall(".//본문"):
+            if has_ancestor(el, parent_map, skip_tags):
+                continue
+            txt = get_full_text(el)
+            if txt:
+                raw_lines.extend(line.strip() for line in txt.splitlines() if line.strip())
+
+    sections: list[tuple[str, str, str]] = []
+    cur_key = ""
+    cur_header = ""
+    cur_lines: list[str] = []
+
+    for line in raw_lines:
+        m = _ADMRUL_HEADING_RE.match(line)
+        if m:
+            if cur_key and cur_lines:
+                sections.append((cur_key, cur_header, "\n".join(cur_lines)))
+            cur_key = re.sub(r"\s+", "", m.group(1))
+            cur_header = line[:60]
+            cur_lines = [line]
+        elif cur_key:
+            cur_lines.append(line)
+
+    if cur_key and cur_lines:
+        sections.append((cur_key, cur_header, "\n".join(cur_lines)))
+
+    if not sections and raw_lines:
+        joined = "\n".join(raw_lines)
+        if len(joined) <= 6000:
+            sections.append(("본문", "행정규칙 본문", joined))
+
+    return sections
+
+
+def build_direct_diffs(
+    old_sections: list[tuple[str, str, str]],
+    new_sections: list[tuple[str, str, str]],
+    max_items: int = MAX_DIRECT_DIFFS,
+) -> list[dict]:
+    """이전본과 현행본의 조문·항목 리스트를 대조해 변경분만 diffs로 생성"""
+    old_map: dict[str, tuple[str, str]] = {}
+    for key, header, body in old_sections:
+        if key in old_map:
+            old_map[key] = (old_map[key][0], f"{old_map[key][1]}\n{body}")
+        else:
+            old_map[key] = (header, body)
+
+    new_map: dict[str, tuple[str, str]] = {}
+    for key, header, body in new_sections:
+        if key in new_map:
+            new_map[key] = (new_map[key][0], f"{new_map[key][1]}\n{body}")
+        else:
+            new_map[key] = (header, body)
+
+    def clip(txt: str, limit: int = 2000) -> str:
+        return txt if len(txt) <= limit else txt[:limit] + "\n... (이하 원문 참고)"
+
+    diffs: list[dict] = []
+    seen_keys: set[str] = set()
+
+    for key, (new_header, new_body) in new_map.items():
+        seen_keys.add(key)
+        if key not in old_map:
+            if is_noise_diff(new_body):
+                continue
+            diffs.append({
+                "article": new_header[:60] or key,
+                "equipGroup": classify_equip_group(new_header + " " + new_body),
+                "old": "(신설)",
+                "new": clip(new_body),
+            })
+        else:
+            _, old_body = old_map[key]
+            if normalize_for_diff(old_body) == normalize_for_diff(new_body):
+                continue
+            if is_noise_diff(old_body) and is_noise_diff(new_body):
+                continue
+            diffs.append({
+                "article": new_header[:60] or key,
+                "equipGroup": classify_equip_group(old_body + " " + new_body),
+                "old": clip(old_body),
+                "new": clip(new_body),
+            })
+        if len(diffs) >= max_items:
+            return diffs
+
+    for key, (old_header, old_body) in old_map.items():
+        if key in seen_keys:
+            continue
+        if is_noise_diff(old_body):
+            continue
+        diffs.append({
+            "article": old_header[:60] or key,
+            "equipGroup": classify_equip_group(old_header + " " + old_body),
+            "old": clip(old_body),
+            "new": "(삭제)",
+        })
+        if len(diffs) >= max_items:
+            break
+
+    return diffs
+
+
+def law_sort_key(it: ET.Element) -> tuple[str, str, int]:
+    eff = re.sub(r"\D", "", it.findtext("시행일자", "") or "")
+    prom = re.sub(r"\D", "", it.findtext("공포일자", "") or "")
+    mst_raw = re.sub(r"\D", "", it.findtext("법령일련번호", "") or "")
+    return (eff, prom, int(mst_raw) if mst_raw else 0)
+
+
+def admrul_sort_key(it: ET.Element) -> tuple[int, str, str, int]:
+    status_txt = (it.findtext("현행연혁구분") or "").strip()
+    rev_txt = (it.findtext("제개정구분명") or "").strip()
+    if "폐지" in rev_txt or "연혁" in status_txt:
+        status_rank = 0
+    elif any(k in status_txt for k in ("시행예정", "현행")):
+        status_rank = 2
+    else:
+        status_rank = 1
+    eff = re.sub(r"\D", "", it.findtext("시행일자", "") or "")
+    prom = re.sub(r"\D", "", it.findtext("발령일자", "") or "")
+    seq_raw = re.sub(r"\D", "", it.findtext("행정규칙일련번호", "") or "")
+    return (status_rank, eff, prom, int(seq_raw) if seq_raw else 0)
+
+
+def admrul_date_key(it: ET.Element) -> tuple[str, str, int]:
+    eff = re.sub(r"\D", "", it.findtext("시행일자", "") or "")
+    prom = re.sub(r"\D", "", it.findtext("발령일자", "") or "")
+    seq_raw = re.sub(r"\D", "", it.findtext("행정규칙일련번호", "") or "")
+    return (eff, prom, int(seq_raw) if seq_raw else 0)
+
+
+def find_prev_law_mst(
+    q: str,
+    chosen: ET.Element,
+    same_name_items: list[ET.Element],
+    existing_history: list[dict],
+) -> tuple[str, str]:
+    cur_mst = (chosen.findtext("법령일련번호") or "").strip()
+    cur_key = law_sort_key(chosen)
+
+    # 1) 기본 검색 결과 안의 직전 개정본
+    older = [
+        it for it in same_name_items
+        if (it.findtext("법령일련번호") or "").strip() != cur_mst
+        and law_sort_key(it) < cur_key
+    ]
+    if older:
+        prev = max(older, key=law_sort_key)
+        return (prev.findtext("법령일련번호") or "").strip(), format_date(prev.findtext("시행일자", ""))
+
+    # 2) 연혁(nw=1) 조회로 직전 개정본 탐색
+    hist_root, _ = fetch_xml(
+        BASE_SEARCH_URL,
+        {
+            "OC": LAW_API_OC,
+            "target": "law",
+            "type": "XML",
+            "query": q,
+            "nw": 1,
+            "display": 20,
+            "sort": "efdes",
+        },
+        timeout=(6, 12),
+        retries=0,
+    )
+    if hist_root is not None:
+        hist_exact = [
+            it for it in hist_root.findall("law")
+            if norm_text(it.findtext("법령명한글")) == norm_text(q)
+            and (it.findtext("법령일련번호") or "").strip() != cur_mst
+            and law_sort_key(it) < cur_key
+        ]
+        if hist_exact:
+            prev = max(hist_exact, key=law_sort_key)
+            return (prev.findtext("법령일련번호") or "").strip(), format_date(prev.findtext("시행일자", ""))
+
+    # 3) 기존 data.json(확정/아카이브)에 저장된 이전 버전 fallback
+    q_norm = norm_text(q)
+    hist_local = []
+    for item in existing_history:
+        item_id = item.get("id", "")
+        if not item_id.startswith("law-") or norm_text(item.get("title")) != q_norm:
+            continue
+        old_mst = item_id.replace("law-", "", 1).strip()
+        if not old_mst or old_mst == cur_mst:
+            continue
+        old_key = (
+            re.sub(r"\D", "", item.get("effectiveDate", "")),
+            re.sub(r"\D", "", item.get("promulgationDate", "")),
+            int(old_mst) if old_mst.isdigit() else 0,
+        )
+        if old_key < cur_key:
+            hist_local.append((old_key, old_mst, item.get("effectiveDate", "-")))
+    if hist_local:
+        _, old_mst, old_eff = max(hist_local, key=lambda x: x[0])
+        return old_mst, old_eff
+
+    return "", ""
+
+
+def find_prev_admrul_from_history(
+    cur_name: str,
+    cur_seq: str,
+    cur_sort: tuple[str, str, int],
+    existing_history: list[dict],
+) -> tuple[str, str]:
+    cur_norm = norm_text(cur_name)
+
+    # 1) 연혁(nw=1) 조회 시도
+    hist_root, _ = fetch_xml(
+        BASE_SEARCH_URL,
+        {
+            "OC": LAW_API_OC,
+            "target": "admrul",
+            "type": "XML",
+            "query": cur_name,
+            "search": 1,
+            "nw": 1,
+            "display": 20,
+            "sort": "efdes",
+        },
+        timeout=(6, 12),
+        retries=0,
+    )
+    if hist_root is not None:
+        cands = []
+        for it in hist_root.findall("admrul"):
+            name = (it.findtext("행정규칙명") or "").strip()
+            seq = (it.findtext("행정규칙일련번호") or "").strip()
+            if not seq or seq == cur_seq or norm_text(name) != cur_norm:
+                continue
+            key = admrul_date_key(it)
+            if key < cur_sort:
+                cands.append((key, seq, format_date(it.findtext("발령일자", ""))))
+        if cands:
+            _, seq, prom = max(cands, key=lambda x: x[0])
+            return seq, prom
+
+    # 2) 기존 data.json(확정/아카이브) fallback
+    local = []
+    for item in existing_history:
+        item_id = item.get("id", "")
+        if not item_id.startswith("admrul-") or norm_text(item.get("title")) != cur_norm:
+            continue
+        old_seq = item_id.replace("admrul-", "", 1).strip()
+        if not old_seq or old_seq == cur_seq:
+            continue
+        old_key = (
+            re.sub(r"\D", "", item.get("effectiveDate", "")),
+            re.sub(r"\D", "", item.get("promulgationDate", "")),
+            int(re.sub(r"\D", "", old_seq)) if re.sub(r"\D", "", old_seq) else 0,
+        )
+        if old_key < cur_sort:
+            local.append((old_key, old_seq, item.get("promulgationDate", "-")))
+    if local:
+        _, old_seq, old_prom = max(local, key=lambda x: x[0])
+        return old_seq, old_prom
+
+    return "", ""
+
+
+def fetch_law_detail(
+    mst: str,
+    fallback_name: str,
+    category: str,
+    prev_mst: str = "",
+    prev_eff_label: str = "",
+) -> dict | None:
     t0 = time.monotonic()
     body_root, status = fetch_xml(BASE_SERVICE_URL, {
         "OC": LAW_API_OC,
@@ -309,6 +662,7 @@ def fetch_law_detail(mst: str, fallback_name: str, category: str) -> dict | None
             annex_tags.append(f"별표 {num_int}")
 
     diffs = []
+    diff_source = "none"
     diff_root, _ = fetch_xml(BASE_SERVICE_URL, {
         "OC": LAW_API_OC,
         "target": "oldAndNew",
@@ -334,8 +688,32 @@ def fetch_law_detail(mst: str, fallback_name: str, category: str) -> dict | None
                 "old": old_txt or "(신설)",
                 "new": new_txt or "(삭제)",
             })
+        if diffs:
+            diff_source = "oldAndNew"
 
-    log(f"[법령 상세 완료] {law_name} | diffs={len(diffs)}건 ({time.monotonic() - t0:.1f}s)")
+    # oldAndNew가 비어 있으면 직전 개정본 원문을 직접 읽어 조문별 비교
+    if not diffs and prev_mst:
+        prev_root, p_status = fetch_xml(BASE_SERVICE_URL, {
+            "OC": LAW_API_OC,
+            "target": "law",
+            "MST": prev_mst,
+            "type": "XML",
+        })
+        if prev_root is not None:
+            old_arts = extract_law_articles(prev_root)
+            new_arts = extract_law_articles(body_root)
+            direct = build_direct_diffs(old_arts, new_arts, MAX_DIRECT_DIFFS)
+            if direct:
+                diffs = direct
+                diff_source = "directCompare"
+            log(
+                f"[법령 직접비교] {law_name} | 직전본 MST={prev_mst}({prev_eff_label}) "
+                f"| 조문 {len(old_arts)}→{len(new_arts)} | 변경 {len(direct)}건"
+            )
+        else:
+            log(f"[법령 직접비교 실패] {law_name} | 직전본 MST={prev_mst}: {p_status}")
+
+    log(f"[법령 상세 완료] {law_name} | 방식={diff_source} | diffs={len(diffs)}건 ({time.monotonic() - t0:.1f}s)")
     return {
         "id": f"law-{mst}",
         "category": category,
@@ -345,14 +723,26 @@ def fetch_law_detail(mst: str, fallback_name: str, category: str) -> dict | None
         "effectiveDate": eff_date,
         "applyType": detect_apply_type(latest_addendum),
         "reason": reason[:1200],
-        "diffs": diffs[:30],
+        "diffs": diffs[:MAX_DIRECT_DIFFS],
+        "diffSource": diff_source,
+        "prevVersion": prev_eff_label if (diff_source == "directCompare" and prev_eff_label) else "",
         "addendum": latest_addendum[:2500] or "부칙 내용이 API 응답에 포함되어 있지 않습니다. 상단 원문보기를 확인하세요.",
         "sourceUrl": f"https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq={mst}",
         "detailVer": DETAIL_VER,
     }
 
 
-def fetch_admrul_detail(seq: str, name: str, prom_dt: str, eff_dt: str, cat: str) -> dict:
+def fetch_admrul_detail(
+    seq: str,
+    name: str,
+    prom_dt: str,
+    eff_dt: str,
+    cat: str,
+    cur_date_key: tuple[str, str, int],
+    prev_seq_hint: str,
+    prev_prom_hint: str,
+    existing_history: list[dict],
+) -> dict:
     body_root, _ = fetch_xml(
         BASE_SERVICE_URL,
         {
@@ -366,6 +756,11 @@ def fetch_admrul_detail(seq: str, name: str, prom_dt: str, eff_dt: str, cat: str
     )
     addendum = ""
     reason = f"{name} 최신 발령본 — 상세 제·개정문은 원문보기에서 확인하세요."
+    diffs: list[dict] = []
+    diff_source = "none"
+    used_prev_seq = prev_seq_hint
+    used_prev_prom = prev_prom_hint
+
     if body_root is not None:
         addendum = "\n".join(
             txt for el in body_root.findall(".//부칙내용") if (txt := get_full_text(el))
@@ -382,6 +777,31 @@ def fetch_admrul_detail(seq: str, name: str, prom_dt: str, eff_dt: str, cat: str
         if eff_dt == "-":
             eff_dt = format_date(body_root.findtext(".//시행일자", ""))
 
+        if not used_prev_seq:
+            used_prev_seq, used_prev_prom = find_prev_admrul_from_history(
+                name, seq, cur_date_key, existing_history
+            )
+
+        if used_prev_seq:
+            prev_root, _ = fetch_xml(
+                BASE_SERVICE_URL,
+                {
+                    "OC": LAW_API_OC,
+                    "target": "admrul",
+                    "ID": used_prev_seq,
+                    "type": "XML",
+                },
+                timeout=(6, 12),
+                retries=0,
+            )
+            if prev_root is not None:
+                old_secs = extract_admrul_sections(prev_root)
+                new_secs = extract_admrul_sections(body_root)
+                direct = build_direct_diffs(old_secs, new_secs, MAX_DIRECT_DIFFS)
+                if direct:
+                    diffs = direct
+                    diff_source = "directCompare"
+
     return {
         "id": f"admrul-{seq}",
         "category": cat,
@@ -391,33 +811,14 @@ def fetch_admrul_detail(seq: str, name: str, prom_dt: str, eff_dt: str, cat: str
         "effectiveDate": eff_dt,
         "applyType": detect_apply_type(addendum),
         "reason": reason,
-        "diffs": [],
+        "diffs": diffs,
+        "diffSource": diff_source,
+        "prevSeq": used_prev_seq,
+        "prevVersion": used_prev_prom if (diff_source == "directCompare" and used_prev_prom) else "",
         "addendum": addendum[:2500] or "행정규칙 부칙은 상단 원문보기에서 확인하세요.",
         "sourceUrl": f"https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq={seq}",
         "detailVer": DETAIL_VER if body_root is not None else 0,
     }
-
-
-def law_sort_key(it: ET.Element) -> tuple[str, str, int]:
-    eff = re.sub(r"\D", "", it.findtext("시행일자", "") or "")
-    prom = re.sub(r"\D", "", it.findtext("공포일자", "") or "")
-    mst_raw = re.sub(r"\D", "", it.findtext("법령일련번호", "") or "")
-    return (eff, prom, int(mst_raw) if mst_raw else 0)
-
-
-def admrul_sort_key(it: ET.Element) -> tuple[int, str, str, int]:
-    status_txt = (it.findtext("현행연혁구분") or "").strip()
-    rev_txt = (it.findtext("제개정구분명") or "").strip()
-    if "폐지" in rev_txt or "연혁" in status_txt:
-        status_rank = 0
-    elif any(k in status_txt for k in ("시행예정", "현행")):
-        status_rank = 2
-    else:
-        status_rank = 1
-    eff = re.sub(r"\D", "", it.findtext("시행일자", "") or "")
-    prom = re.sub(r"\D", "", it.findtext("발령일자", "") or "")
-    seq_raw = re.sub(r"\D", "", it.findtext("행정규칙일련번호", "") or "")
-    return (status_rank, eff, prom, int(seq_raw) if seq_raw else 0)
 
 
 def fetch_admrul_category_all(
@@ -425,9 +826,10 @@ def fetch_admrul_category_all(
     cat: str,
     title_keywords: tuple[str, ...],
     cached_by_id: dict[str, dict],
+    existing_history: list[dict],
 ) -> tuple[list[dict], bool, str]:
-    """NFPC 또는 NFTC 행정규칙 전체 페이지 수집 및 병렬 상세조회"""
-    deduped: dict[str, ET.Element] = {}
+    """NFPC 또는 NFTC 행정규칙 전체 페이지 수집 및 직전본 병렬 비교"""
+    grouped: dict[str, dict[str, ET.Element]] = {}
     any_ok = False
     last_err = "OK"
 
@@ -474,9 +876,7 @@ def fetch_admrul_category_all(
                     continue
                 rule_id = (it.findtext("행정규칙ID") or "").strip()
                 group_key = f"id:{rule_id}" if rule_id else f"nm:{norm_text(name)}"
-                prev = deduped.get(group_key)
-                if prev is None or admrul_sort_key(it) > admrul_sort_key(prev):
-                    deduped[group_key] = it
+                grouped.setdefault(group_key, {})[seq] = it
 
             if page * display >= total_cnt or len(items) < display:
                 break
@@ -485,80 +885,106 @@ def fetch_admrul_category_all(
     if not any_ok:
         return [], False, last_err
 
-    selected = []
+    selected: list[tuple[ET.Element, str, str]] = []
     skipped_history = 0
-    for it in deduped.values():
-        rank, _, _, _ = admrul_sort_key(it)
+    for seq_map in grouped.values():
+        versions = sorted(seq_map.values(), key=admrul_sort_key, reverse=True)
+        chosen = versions[0]
+        rank, _, _, _ = admrul_sort_key(chosen)
         if rank == 0:
             skipped_history += 1
             continue
-        selected.append(it)
+
+        cur_seq = (chosen.findtext("행정규칙일련번호") or "").strip()
+        cur_dk = admrul_date_key(chosen)
+        older = [
+            v for v in versions[1:]
+            if (v.findtext("행정규칙일련번호") or "").strip() != cur_seq
+            and admrul_date_key(v) < cur_dk
+        ]
+        prev_seq = ""
+        prev_prom = ""
+        if older:
+            prev_it = max(older, key=admrul_date_key)
+            prev_seq = (prev_it.findtext("행정규칙일련번호") or "").strip()
+            prev_prom = format_date(prev_it.findtext("발령일자", ""))
+        selected.append((chosen, prev_seq, prev_prom))
 
     selected.sort(
-        key=lambda it: (
-            re.sub(r"\D", "", it.findtext("시행일자", "") or ""),
-            re.sub(r"\D", "", it.findtext("발령일자", "") or ""),
-            it.findtext("행정규칙명", ""),
+        key=lambda tup: (
+            re.sub(r"\D", "", tup[0].findtext("시행일자", "") or ""),
+            re.sub(r"\D", "", tup[0].findtext("발령일자", "") or ""),
+            tup[0].findtext("행정규칙명", ""),
         ),
         reverse=True,
     )
 
     slot_results: dict[int, dict] = {}
-    to_fetch: list[tuple[int, str, str, str, str]] = []
+    to_fetch: list[tuple[int, str, str, str, str, tuple[str, str, int], str, str]] = []
     reused_cnt = 0
 
-    for idx, it in enumerate(selected):
+    for idx, (it, prev_seq, prev_prom) in enumerate(selected):
         seq = (it.findtext("행정규칙일련번호") or "").strip()
         name = (it.findtext("행정규칙명") or "").strip()
         prom_dt = format_date(it.findtext("발령일자", ""))
         eff_dt = format_date(it.findtext("시행일자", ""))
+        cur_dk = admrul_date_key(it)
         item_id = f"admrul-{seq}"
 
         cached = cached_by_id.get(item_id)
-        if (
-            cached
+        cache_ok = (
+            cached is not None
             and cached.get("detailVer") == DETAIL_VER
             and cached.get("promulgationDate") == prom_dt
             and cached.get("effectiveDate") == eff_dt
-        ):
+            and (not prev_seq or (cached.get("prevSeq") or "") == prev_seq)
+        )
+        if cache_ok:
             reused_cnt += 1
             slot_results[idx] = {**cached, "category": cat, "title": name}
         else:
-            to_fetch.append((idx, seq, name, prom_dt, eff_dt))
+            to_fetch.append((idx, seq, name, prom_dt, eff_dt, cur_dk, prev_seq, prev_prom))
 
     if to_fetch:
         t_d = time.monotonic()
-        log(f"[행정규칙 상세조회 시작] {cat} | 대상 {len(to_fetch)}건 (병렬 5개, 캐시 {reused_cnt}건)")
-        with ThreadPoolExecutor(max_workers=5) as ex:
+        log(f"[행정규칙 상세·비교 시작] {cat} | 대상 {len(to_fetch)}건 (병렬 4개, 캐시 {reused_cnt}건)")
+        with ThreadPoolExecutor(max_workers=4) as ex:
             future_map = {
-                ex.submit(fetch_admrul_detail, seq, name, prom_dt, eff_dt, cat): idx
-                for idx, seq, name, prom_dt, eff_dt in to_fetch
+                ex.submit(
+                    fetch_admrul_detail,
+                    seq, name, prom_dt, eff_dt, cat, cur_dk, prev_seq, prev_prom, existing_history
+                ): idx
+                for idx, seq, name, prom_dt, eff_dt, cur_dk, prev_seq, prev_prom in to_fetch
             }
             done = 0
             for fut in as_completed(future_map):
                 idx = future_map[fut]
                 slot_results[idx] = fut.result()
                 done += 1
-                if done % 15 == 0 or done == len(to_fetch):
-                    log(f"[행정규칙 상세진행] {cat} | {done}/{len(to_fetch)}건 ({time.monotonic() - t_d:.1f}s)")
+                if done % 10 == 0 or done == len(to_fetch):
+                    log(f"[행정규칙 진행] {cat} | {done}/{len(to_fetch)}건 ({time.monotonic() - t_d:.1f}s)")
 
     items_out = [slot_results[i] for i in range(len(selected))]
     ok_detail_cnt = sum(1 for x in items_out if x.get("detailVer") == DETAIL_VER)
+    with_diff_cnt = sum(1 for x in items_out if x.get("diffs"))
     log(
         f"[행정규칙 전체수집] {cat} | 최종: {len(items_out)}건 "
-        f"(신규조회 {len(to_fetch)}건 / 캐시재사용 {reused_cnt}건 / 상세성공 {ok_detail_cnt}건 / 연혁·폐지 제외 {skipped_history}건)"
+        f"(신규조회 {len(to_fetch)}건 / 캐시 {reused_cnt}건 / 상세성공 {ok_detail_cnt}건 "
+        f"/ 비교표생성 {with_diff_cnt}건 / 연혁·폐지 제외 {skipped_history}건)"
     )
     return items_out, True, last_err
 
 
-def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], str, set[str]]:
+def fetch_confirmed_laws(
+    existing_confirmed: list[dict],
+    existing_archive: list[dict],
+) -> tuple[list[dict], str, set[str]]:
     if not LAW_API_OC:
-        return [], "LAW_API_OC 시크릿 미설정", set()
+        return [], "LAW_API_OC 환경변수 미설정", set()
 
     t_all = time.monotonic()
-    cached_by_id = {
-        item["id"]: item for item in existing_confirmed if item.get("id")
-    }
+    cached_by_id = {item["id"]: item for item in existing_confirmed if item.get("id")}
+    existing_history = existing_confirmed + existing_archive
     results = []
     api_status = "OK"
     ok_categories: set[str] = set()
@@ -592,14 +1018,15 @@ def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], st
         exact_matches = [it for it in items if norm_text(it.findtext("법령명한글")) == norm_text(q)]
         chosen = max(exact_matches, key=law_sort_key) if exact_matches else (items[0] if items else None)
         if chosen is not None:
-            mst = chosen.findtext("법령일련번호")
+            mst = (chosen.findtext("법령일련번호") or "").strip()
             name = chosen.findtext("법령명한글", q)
+            prev_mst, prev_eff = find_prev_law_mst(q, chosen, exact_matches, existing_history)
             log(
                 f"[법령 선택] {q} | 후보 {len(items)}건(정확일치 {len(exact_matches)}건) "
-                f"→ MST={mst}, 공포={chosen.findtext('공포일자', '')}, 시행={chosen.findtext('시행일자', '')}"
+                f"→ MST={mst}, 시행={chosen.findtext('시행일자', '')} | 직전본={prev_mst or '없음'}"
             )
             if mst:
-                detail = fetch_law_detail(mst, name, cat)
+                detail = fetch_law_detail(mst, name, cat, prev_mst, prev_eff)
                 if detail:
                     results.append(detail)
                     law_ok_by_cat[cat] = law_ok_by_cat.get(cat, 0) + 1
@@ -613,7 +1040,9 @@ def fetch_confirmed_laws(existing_confirmed: list[dict]) -> tuple[list[dict], st
         (("화재안전기술기준", "NFTC"), "NFTC", ("화재안전기술기준", "nftc")),
     ]
     for queries, cat, title_kws in admrul_specs:
-        cat_items, cat_ok, cat_err = fetch_admrul_category_all(queries, cat, title_kws, cached_by_id)
+        cat_items, cat_ok, cat_err = fetch_admrul_category_all(
+            queries, cat, title_kws, cached_by_id, existing_history
+        )
         if cat_ok:
             results.extend(cat_items)
             ok_categories.add(cat)
@@ -811,7 +1240,7 @@ def draft_sort_key(item: dict) -> tuple[str, int]:
 
 
 def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
-    """시트 2: 국민참여입법센터 입법예고(ogLmPp) + 행정예고(admpp) 빠른 수집"""
+    """시트 2: 국민참여입법센터 입법예고(ogLmPp) + 행정예고(admpp) 수집"""
     t_all = time.monotonic()
     today_digits = now.strftime("%Y%m%d")
     st_yd = (now - timedelta(days=ADMPP_LOOKBACK_DAYS)).strftime("%Y%m%d")
@@ -843,7 +1272,7 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
             added += 1
         return added
 
-    # ── 1) 입법예고 (ogLmPp) ────────────────────────────────────
+    # 1) 입법예고 (ogLmPp)
     og_url = "https://opinion.lawmaking.go.kr/gcom/ogLmPp"
     try:
         t0 = time.monotonic()
@@ -905,7 +1334,7 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
     except Exception as e:
         log(f"[입법센터 입법예고 수집 실패] {e}")
 
-    # ── 2) 행정예고 (admpp — 소문자!) ────────────────────────────
+    # 2) 행정예고 (admpp)
     adm_url = "https://opinion.lawmaking.go.kr/gcom/admpp"
     adm_base_params = {
         "myOpnYn": "",
@@ -1008,7 +1437,6 @@ def merge_with_archive(
     prev_drafts = existing.get("draftNotices") or []
     prev_archive = existing.get("archivedItems") or []
 
-    # 카테고리별 장애 시 해당 카테고리의 기존 데이터를 보호 (부분 성공 시 중복 방지)
     final_confirmed = list(new_confirmed)
     if new_confirmed:
         new_confirmed_ids = {item["id"] for item in new_confirmed}
@@ -1023,14 +1451,12 @@ def merge_with_archive(
     else:
         final_confirmed = list(prev_confirmed)
 
-    # 입법예고 / 행정예고 중 수집에 실패한 쪽만 기존 소방 항목 유지
     final_drafts = list(new_drafts)
     for old_item in prev_drafts:
         if old_item.get("type") not in ok_draft_types and is_keepable_draft(old_item):
             final_drafts.append(old_item)
     final_drafts.sort(key=draft_sort_key, reverse=True)
 
-    # 최초 수집일 유지
     prev_seen_map = {
         item.get("id"): item.get("firstSeenAt")
         for item in (prev_confirmed + prev_drafts + prev_archive)
@@ -1045,7 +1471,6 @@ def merge_with_archive(
 
     newly_archived = []
 
-    # 1) 시트 1(법제처 확정)에서 갱신·교체된 이전 이력 이동
     if new_confirmed:
         for old_item in prev_confirmed:
             if old_item.get("category") not in ok_categories:
@@ -1057,7 +1482,6 @@ def merge_with_archive(
                 archived["archiveReason"] = "새 개정본 반영 또는 최신 목록 갱신으로 이동"
                 newly_archived.append(archived)
 
-    # 2) 시트 2(입법센터 예고)에서 조회 범위 종료·목록 밀림으로 내려간 소방 관련 항목만 이동
     if ok_draft_types:
         for old_item in prev_drafts:
             if old_item.get("type") not in ok_draft_types:
@@ -1103,10 +1527,13 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v1.6 시작")
+    log("fetch_laws.py v1.7 시작")
     existing = load_existing_data()
 
-    new_confirmed, api_status, ok_categories = fetch_confirmed_laws(existing.get("confirmedLaws") or [])
+    new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
+        existing.get("confirmedLaws") or [],
+        existing.get("archivedItems") or [],
+    )
     new_drafts, ok_draft_types = fetch_opinion_notices(now)
 
     final_confirmed, final_drafts, archived_items = merge_with_archive(
