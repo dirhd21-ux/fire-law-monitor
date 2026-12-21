@@ -16,13 +16,13 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.7)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.8)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
 MAX_DIRECT_DIFFS = 30
 FILTER_VER = 4
-DETAIL_VER = 3
+DETAIL_VER = 4
 ADMPP_LOOKBACK_DAYS = 200
 
 _THREAD_LOCAL = threading.local()
@@ -500,6 +500,7 @@ def find_prev_law_mst(
 ) -> tuple[str, str]:
     cur_mst = (chosen.findtext("법령일련번호") or "").strip()
     cur_key = law_sort_key(chosen)
+    q_norm = norm_text(q)
 
     # 1) 기본 검색 결과 안의 직전 개정본
     older = [
@@ -511,25 +512,27 @@ def find_prev_law_mst(
         prev = max(older, key=law_sort_key)
         return (prev.findtext("법령일련번호") or "").strip(), format_date(prev.findtext("시행일자", ""))
 
-    # 2) 연혁(nw=1) 조회로 직전 개정본 탐색
-    hist_root, _ = fetch_xml(
-        BASE_SEARCH_URL,
-        {
-            "OC": LAW_API_OC,
-            "target": "law",
-            "type": "XML",
-            "query": q,
-            "nw": 1,
-            "display": 20,
-            "sort": "efdes",
-        },
-        timeout=(6, 12),
-        retries=0,
-    )
-    if hist_root is not None:
+    # 2) 연혁(nw=2 → nw=3 → nw=1) 순으로 직전 개정본 탐색
+    for nw_val in ("2", "3", "1"):
+        hist_root, _ = fetch_xml(
+            BASE_SEARCH_URL,
+            {
+                "OC": LAW_API_OC,
+                "target": "law",
+                "type": "XML",
+                "query": q,
+                "nw": nw_val,
+                "display": 30,
+                "sort": "efdes",
+            },
+            timeout=(6, 12),
+            retries=0,
+        )
+        if hist_root is None:
+            continue
         hist_exact = [
             it for it in hist_root.findall("law")
-            if norm_text(it.findtext("법령명한글")) == norm_text(q)
+            if norm_text(it.findtext("법령명한글")) == q_norm
             and (it.findtext("법령일련번호") or "").strip() != cur_mst
             and law_sort_key(it) < cur_key
         ]
@@ -537,8 +540,7 @@ def find_prev_law_mst(
             prev = max(hist_exact, key=law_sort_key)
             return (prev.findtext("법령일련번호") or "").strip(), format_date(prev.findtext("시행일자", ""))
 
-    # 3) 기존 data.json(확정/아카이브)에 저장된 이전 버전 fallback
-    q_norm = norm_text(q)
+    # 3) 기존 data.json(확정/아카이브) fallback
     hist_local = []
     for item in existing_history:
         item_id = item.get("id", "")
@@ -569,23 +571,25 @@ def find_prev_admrul_from_history(
 ) -> tuple[str, str]:
     cur_norm = norm_text(cur_name)
 
-    # 1) 연혁(nw=1) 조회 시도
-    hist_root, _ = fetch_xml(
-        BASE_SEARCH_URL,
-        {
-            "OC": LAW_API_OC,
-            "target": "admrul",
-            "type": "XML",
-            "query": cur_name,
-            "search": 1,
-            "nw": 1,
-            "display": 20,
-            "sort": "efdes",
-        },
-        timeout=(6, 12),
-        retries=0,
-    )
-    if hist_root is not None:
+    # 1) 연혁(nw=2 → nw=3 → nw=1) 순으로 직전 발령본 탐색
+    for nw_val in ("2", "3", "1"):
+        hist_root, _ = fetch_xml(
+            BASE_SEARCH_URL,
+            {
+                "OC": LAW_API_OC,
+                "target": "admrul",
+                "type": "XML",
+                "query": cur_name,
+                "search": 1,
+                "nw": nw_val,
+                "display": 30,
+                "sort": "efdes",
+            },
+            timeout=(6, 12),
+            retries=0,
+        )
+        if hist_root is None:
+            continue
         cands = []
         for it in hist_root.findall("admrul"):
             name = (it.findtext("행정규칙명") or "").strip()
@@ -691,7 +695,6 @@ def fetch_law_detail(
         if diffs:
             diff_source = "oldAndNew"
 
-    # oldAndNew가 비어 있으면 직전 개정본 원문을 직접 읽어 조문별 비교
     if not diffs and prev_mst:
         prev_root, p_status = fetch_xml(BASE_SERVICE_URL, {
             "OC": LAW_API_OC,
@@ -1527,7 +1530,7 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v1.7 시작")
+    log("fetch_laws.py v1.8 시작")
     existing = load_existing_data()
 
     new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
