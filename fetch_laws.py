@@ -16,13 +16,13 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.3)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.4)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
 MAX_DIRECT_DIFFS = 30
 FILTER_VER = 4
-DETAIL_VER = 9
+DETAIL_VER = 9  # 기존 NFPC/NFTC 캐시 재사용 유지
 ADMPP_LOOKBACK_DAYS = 200
 
 _THREAD_LOCAL = threading.local()
@@ -1344,7 +1344,7 @@ def build_opinion_file_url(file_seq: str, file_key: str, scripts_text: str, page
 
 
 def fetch_notice_detail(url: str) -> tuple[str, list[dict]]:
-    """국민참여입법센터 예고 상세 페이지에서 주요내용 + 첨부파일(<button> fnDownload/docOpen 포함) 추출"""
+    """국민참여입법센터 예고 상세 페이지에서 주요내용 + 첨부파일(fnDownload/docOpen 파라미터 포함) 추출"""
     if not url or "opinion.lawmaking.go.kr/gcom/" not in url:
         return "", []
     try:
@@ -1373,20 +1373,33 @@ def fetch_notice_detail(url: str) -> tuple[str, list[dict]]:
                 f_seq, f_key = m_dl.group(1), m_dl.group(2)
                 dl_url = build_opinion_file_url(f_seq, f_key, scripts_text, url)
                 view_url = ""
+                doc_view = None
                 parent = btn.parent
                 if parent is not None:
                     for sib in parent.find_all(["button", "a"]):
                         s_oc = (sib.get("onclick") or "").strip()
-                        if "docOpen" in s_oc:
+                        m_doc = re.search(
+                            r"docOpen\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]?(\d+)['\"]?\s*,\s*['\"]([^'\"]+)['\"]",
+                            s_oc,
+                        )
+                        if m_doc:
                             view_url = url
+                            doc_view = {
+                                "viewType": m_doc.group(1),
+                                "viewFileSeq": m_doc.group(2),
+                                "viewDidCf": m_doc.group(3),
+                            }
                             break
                 is_comp = ("대비표" in name) or ("신" in name and "구" in name and "조문" in name)
-                attachments.append({
+                att_obj = {
                     "name": name,
                     "downloadUrl": dl_url,
                     "viewUrl": view_url,
                     "isComparison": is_comp,
-                })
+                }
+                if doc_view:
+                    att_obj["docView"] = doc_view
+                attachments.append(att_obj)
                 continue
 
             # 2) 일반 <a href> 파일 링크 방식
@@ -1733,7 +1746,7 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v2.3 시작")
+    log("fetch_laws.py v2.4 시작")
     existing = load_existing_data()
 
     new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
