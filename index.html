@@ -767,76 +767,79 @@
 
       const oldLines = splitClauseLines(oldText);
       const newLines = splitClauseLines(newText);
+
+      // 번호 제한 없이 본문 유사도 기준으로 1:1 짝만 찾는다 (순서는 절대 재배치하지 않음)
+      const oldNorms = oldLines.map(l => normalizeClauseForSim(l));
+      const newNorms = newLines.map(l => normalizeClauseForSim(l));
       const usedOld = new Set();
-      const pairs = new Array(newLines.length).fill(-1);
+      const matchedOldForNew = new Array(newLines.length).fill(-1);
+      const matchedNewForOld = new Array(oldLines.length).fill(-1);
 
       for (let j = 0; j < newLines.length; j++) {
-        const nMarker = extractClauseMarker(newLines[j]);
-        const nNorm = normalizeClauseForSim(newLines[j]);
+        if (!newNorms[j]) continue;
         let bestIdx = -1;
         let bestScore = -1;
 
         for (let i = 0; i < oldLines.length; i++) {
-          if (usedOld.has(i)) continue;
-          const oMarker = extractClauseMarker(oldLines[i]);
-          const oNorm = normalizeClauseForSim(oldLines[i]);
-          if (nMarker && oMarker && nMarker !== oMarker) continue;
-          if (nNorm === oNorm) {
+          if (usedOld.has(i) || !oldNorms[i]) continue;
+          if (oldNorms[i] === newNorms[j]) {
             bestIdx = i;
             bestScore = 2;
             break;
           }
-          const score = calcCharSimilarity(nNorm, oNorm);
-          if (score >= 0.42 && score > bestScore) {
+          const score = calcCharSimilarity(newNorms[j], oldNorms[i]);
+          if (score >= 0.45 && score > bestScore) {
             bestScore = score;
             bestIdx = i;
           }
         }
 
         if (bestIdx !== -1) {
-          pairs[j] = bestIdx;
+          matchedOldForNew[j] = bestIdx;
+          matchedNewForOld[bestIdx] = j;
           usedOld.add(bestIdx);
         }
       }
 
+      // 개정 전(왼쪽)은 원래 순서 0..m-1 그대로 출력
       const oldParts = [];
-      const newParts = [];
       let hasChanged = false;
-      let addedNewNote = false;
-
-      for (let j = 0; j < newLines.length; j++) {
-        const nLine = newLines[j];
-        const i = pairs[j];
-
-        if (i === -1) {
+      for (let i = 0; i < oldLines.length; i++) {
+        const oLine = oldLines[i];
+        const j = matchedNewForOld[i];
+        if (j === -1) {
           hasChanged = true;
-          if (!addedNewNote) {
-            oldParts.push(`<span class="empty-cell-note">신설 항목 (현행 없음)</span>`);
-            addedNewNote = true;
-          }
-          newParts.push(`<span class="ins">${escapeHtml(nLine)}</span>`);
+          oldParts.push(`<span class="del">${escapeHtml(oLine)}</span>`);
           continue;
         }
-
-        const oLine = oldLines[i];
-        const sameExact = normalizeClauseForSim(oLine) === normalizeClauseForSim(nLine) && !hasConflictingNumbers(oLine, nLine);
-        const matchObj = findBestClauseMatch(oLine, [nLine]);
-
-        if (sameExact || (matchObj && !hasConflictingNumbers(oLine, nLine) && stripRawTags(oLine).trim() === stripRawTags(nLine).trim())) {
+        const nLine = newLines[j];
+        if (oldNorms[i] === newNorms[j] && !hasConflictingNumbers(oLine, nLine) && stripRawTags(oLine).trim() === stripRawTags(nLine).trim()) {
           oldParts.push(`<span class="muted-line">${escapeHtml(oLine)}</span>`);
-          newParts.push(`<span class="muted-line">${escapeHtml(nLine)}</span>`);
         } else {
           hasChanged = true;
           const wd = diffLineWords(oLine, nLine);
           oldParts.push(wd.o);
-          newParts.push(wd.n);
         }
       }
 
-      for (let i = 0; i < oldLines.length; i++) {
-        if (usedOld.has(i)) continue;
-        hasChanged = true;
-        oldParts.push(`<span class="del">${escapeHtml(oldLines[i])}</span>`);
+      // 개정 후(오른쪽)도 원래 순서 0..n-1 그대로 출력
+      const newParts = [];
+      for (let j = 0; j < newLines.length; j++) {
+        const nLine = newLines[j];
+        const i = matchedOldForNew[j];
+        if (i === -1) {
+          hasChanged = true;
+          newParts.push(`<span class="ins">${escapeHtml(nLine)}</span>`);
+          continue;
+        }
+        const oLine = oldLines[i];
+        if (oldNorms[i] === newNorms[j] && !hasConflictingNumbers(oLine, nLine) && stripRawTags(oLine).trim() === stripRawTags(nLine).trim()) {
+          newParts.push(`<span class="muted-line">${escapeHtml(nLine)}</span>`);
+        } else {
+          hasChanged = true;
+          const wd = diffLineWords(oLine, nLine);
+          newParts.push(wd.n);
+        }
       }
 
       return [{
