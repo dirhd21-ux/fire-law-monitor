@@ -307,7 +307,7 @@
     .att-name { font-size: 13.5px; font-weight: 700; color: var(--text); word-break: break-all; }
     .att-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .att-btn {
-      display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: 8px;
+      display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 8px;
       font-size: 12px; font-weight: 700; border: 1px solid var(--border); background: var(--surface); color: #334155;
       white-space: nowrap;
     }
@@ -473,27 +473,6 @@
       draftNotices: [],
       archivedItems: []
     };
-
-    function openDocView(viewType, viewFileSeq, viewDidCf) {
-      const popupX = Math.max(0, Math.round((window.screen.width / 2) - 425));
-      window.open("", "VIEW_SYNAP", `width=850,height=800,top=10,left=${popupX},scrollbars=yes,resizable=yes`);
-      const form = document.createElement("form");
-      form.method = "POST";
-      form.action = "https://opinion.lawmaking.go.kr/gcom/docView";
-      form.target = "VIEW_SYNAP";
-      form.style.display = "none";
-      const fields = { viewType, viewFileSeq, viewDidCf };
-      for (const [k, v] of Object.entries(fields)) {
-        const inp = document.createElement("input");
-        inp.type = "hidden";
-        inp.name = k;
-        inp.value = v;
-        form.appendChild(inp);
-      }
-      document.body.appendChild(form);
-      form.submit();
-      document.body.removeChild(form);
-    }
 
     function getTodayKstDate() {
       const now = new Date();
@@ -1154,9 +1133,7 @@
       const compFile = attachments.find(a => a.isComparison);
 
       const compBtnHtml = compFile
-        ? (compFile.docView
-          ? `<button type="button" class="btn-accent" onclick="openDocView('${escapeHtml(compFile.docView.viewType)}','${escapeHtml(compFile.docView.viewFileSeq)}','${escapeHtml(compFile.docView.viewDidCf)}')">신·구조문대비표 ↗</button>`
-          : `<a class="btn-accent" href="${escapeHtml(compFile.viewUrl || compFile.downloadUrl)}" target="_blank" rel="noopener noreferrer">신·구조문대비표 ↗</a>`)
+        ? `<a class="btn-accent" href="${escapeHtml(compFile.downloadUrl || item.sourceUrl)}" target="_blank" rel="noopener noreferrer">신·구조문대비표 ↓</a>`
         : "";
 
       return `
@@ -1220,10 +1197,7 @@
                     <span class="att-name">${escapeHtml(a.name)}</span>
                   </div>
                   <div class="att-btns">
-                    ${a.docView
-                      ? `<button type="button" class="att-btn primary" onclick="openDocView('${escapeHtml(a.docView.viewType)}','${escapeHtml(a.docView.viewFileSeq)}','${escapeHtml(a.docView.viewDidCf)}')">바로보기 ↗</button>`
-                      : (a.viewUrl ? `<a class="att-btn primary" href="${escapeHtml(a.viewUrl)}" target="_blank" rel="noopener noreferrer">바로보기 ↗</a>` : "")}
-                    <a class="att-btn" href="${escapeHtml(a.downloadUrl || item.sourceUrl)}" target="_blank" rel="noopener noreferrer">다운로드 ↓</a>
+                    <a class="att-btn primary" href="${escapeHtml(a.downloadUrl || item.sourceUrl)}" target="_blank" rel="noopener noreferrer">다운로드 ↓</a>
                   </div>
                 </div>
               `).join("")}
