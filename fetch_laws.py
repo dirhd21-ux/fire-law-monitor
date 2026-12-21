@@ -16,13 +16,13 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.9)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.0)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
 MAX_DIRECT_DIFFS = 30
 FILTER_VER = 4
-DETAIL_VER = 5
+DETAIL_VER = 6
 ADMPP_LOOKBACK_DAYS = 200
 
 _THREAD_LOCAL = threading.local()
@@ -273,11 +273,11 @@ def fetch_xml(
         res = http_get(url, params=params, timeout=timeout, retries=retries)
         text = res.text.strip()
         if "<html" in text.lower() or ("인증" in text[:300] and "<" not in text[:50]):
-            return None, "API 인증 오류(승인 대기 중이거나 OC 아이디 확인 필요)"
+            return None, "인증 오류"
         root = ET.fromstring(res.content)
         err_msg = root.findtext(".//msg") or root.findtext(".//error")
         if err_msg:
-            return None, f"API 응답 메시지: {err_msg}"
+            return None, f"응답 메시지: {err_msg}"
         return root, "OK"
     except Exception as e:
         return None, str(e)
@@ -294,7 +294,6 @@ def classify_equip_group(text: str) -> str:
 
 
 def extract_law_articles(body_root: ET.Element) -> list[tuple[str, str, str]]:
-    """법령 XML 본문에서 (조문키, 조문제목, 조문본문) 목록 추출"""
     articles: list[tuple[str, str, str]] = []
     for unit in body_root.findall(".//조문단위"):
         kind = (unit.findtext("조문여부") or "").strip()
@@ -347,7 +346,6 @@ def extract_law_articles(body_root: ET.Element) -> list[tuple[str, str, str]]:
 
 
 def extract_admrul_sections(body_root: ET.Element) -> list[tuple[str, str, str]]:
-    """행정규칙(NFPC/NFTC) XML 본문에서 조문·항목별 텍스트 추출 (부칙·별표 제외)"""
     parent_map = {child: parent for parent in body_root.iter() for child in parent}
     skip_tags = {"부칙", "별표", "별지", "서식", "개정이유", "제개정이유"}
     raw_lines: list[str] = []
@@ -399,7 +397,6 @@ def build_direct_diffs(
     new_sections: list[tuple[str, str, str]],
     max_items: int = MAX_DIRECT_DIFFS,
 ) -> list[dict]:
-    """이전본과 현행본의 조문·항목 리스트를 대조해 변경분만 diffs로 생성"""
     old_map: dict[str, tuple[str, str]] = {}
     for key, header, body in old_sections:
         if key in old_map:
@@ -621,6 +618,40 @@ def find_prev_admrul_from_history(
     return "", ""
 
 
+def extract_annex_links(body_root: ET.Element, law_name: str) -> tuple[list[str], list[dict]]:
+    """시행령 별표 2·4 PDF/HWP 첨부파일 링크 추출"""
+    annex_tags = []
+    annex_links = []
+    if "소방시설 설치 및 관리에 관한 법률 시행령" not in law_name:
+        return annex_tags, annex_links
+
+    for annex in body_root.findall(".//별표단위"):
+        num_raw = (annex.findtext("별표번호") or "").strip()
+        num_digits = re.sub(r"\D", "", num_raw)
+        num_int = int(num_digits) if num_digits else -1
+        if num_int not in (2, 4):
+            continue
+        label = f"별표 {num_int}"
+        if label not in annex_tags:
+            annex_tags.append(label)
+
+        file_url = ""
+        for tag in ("별표PDF파일링크", "별표HWP파일링크", "별표서식PDF파일링크", "별표서식파일링크"):
+            val = (annex.findtext(tag) or "").strip()
+            if val:
+                file_url = val
+                break
+        if file_url and not file_url.startswith("http"):
+            file_url = f"https://www.law.go.kr{file_url}"
+        if file_url:
+            annex_links.append({
+                "label": label,
+                "title": (annex.findtext("별표제목") or label).strip(),
+                "url": file_url,
+            })
+    return annex_tags, annex_links
+
+
 def fetch_law_detail(
     mst: str,
     fallback_name: str,
@@ -652,26 +683,7 @@ def fetch_law_detail(
         reason = f"{law_name} ({rev_type}) — 상세 개정이유는 국가법령정보센터 원문에서 확인하세요."
 
     latest_addendum = pick_latest_addendum(body_root, prom_digits)
-
-    annex_tags = []
-    annex_links = []
-    for annex in body_root.findall(".//별표단위"):
-        num_raw = (annex.findtext("별표번호") or "").strip()
-        num_int = int(num_raw) if num_raw.isdigit() else -1
-        if "소방시설 설치 및 관리에 관한 법률 시행령" in law_name and num_int in (2, 4):
-            label = f"별표 {num_int}"
-            annex_tags.append(label)
-            pdf_link = (annex.findtext("별표PDF파일링크") or "").strip()
-            hwp_link = (annex.findtext("별표HWP파일링크") or "").strip()
-            file_url = pdf_link or hwp_link
-            if file_url and not file_url.startswith("http"):
-                file_url = f"https://www.law.go.kr{file_url}"
-            if file_url:
-                annex_links.append({
-                    "label": label,
-                    "title": (annex.findtext("별표제목") or label).strip(),
-                    "url": file_url,
-                })
+    annex_tags, annex_links = extract_annex_links(body_root, law_name)
 
     diffs = []
     diff_source = "none"
@@ -729,6 +741,7 @@ def fetch_law_detail(
         "id": f"law-{mst}",
         "category": category,
         "title": law_name.strip(),
+        "revType": rev_type.strip(),
         "annexTags": annex_tags,
         "annexLinks": annex_links,
         "promulgationDate": prom_date,
@@ -738,7 +751,7 @@ def fetch_law_detail(
         "diffs": diffs[:MAX_DIRECT_DIFFS],
         "diffSource": diff_source,
         "prevVersion": prev_eff_label if (diff_source == "directCompare" and prev_eff_label) else "",
-        "addendum": latest_addendum[:2500] or "부칙 내용이 API 응답에 포함되어 있지 않습니다. 상단 원문보기를 확인하세요.",
+        "addendum": latest_addendum[:2500] or "부칙 원문은 상단 원문 보기에서 확인하세요.",
         "sourceUrl": f"https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq={mst}",
         "detailVer": DETAIL_VER,
     }
@@ -767,13 +780,15 @@ def fetch_admrul_detail(
         retries=0,
     )
     addendum = ""
-    reason = f"{name} 최신 발령본 — 상세 제·개정문은 원문보기에서 확인하세요."
+    reason = f"{name} 최신 발령본 — 상세 제·개정문은 원문 보기에서 확인하세요."
+    rev_type = ""
     diffs: list[dict] = []
     diff_source = "none"
     used_prev_seq = prev_seq_hint
     used_prev_prom = prev_prom_hint
 
     if body_root is not None:
+        rev_type = (body_root.findtext(".//제개정구분명") or body_root.findtext(".//제개정구분") or "").strip()
         addendum = "\n".join(
             txt for el in body_root.findall(".//부칙내용") if (txt := get_full_text(el))
         )
@@ -818,7 +833,9 @@ def fetch_admrul_detail(
         "id": f"admrul-{seq}",
         "category": cat,
         "title": name.strip(),
+        "revType": rev_type,
         "annexTags": [],
+        "annexLinks": [],
         "promulgationDate": prom_dt,
         "effectiveDate": eff_dt,
         "applyType": detect_apply_type(addendum),
@@ -827,7 +844,7 @@ def fetch_admrul_detail(
         "diffSource": diff_source,
         "prevSeq": used_prev_seq,
         "prevVersion": used_prev_prom if (diff_source == "directCompare" and used_prev_prom) else "",
-        "addendum": addendum[:2500] or "행정규칙 부칙은 상단 원문보기에서 확인하세요.",
+        "addendum": addendum[:2500] or "행정규칙 부칙은 상단 원문 보기에서 확인하세요.",
         "sourceUrl": f"https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq={seq}",
         "detailVer": DETAIL_VER if body_root is not None else 0,
     }
@@ -840,7 +857,6 @@ def fetch_admrul_category_all(
     cached_by_id: dict[str, dict],
     existing_history: list[dict],
 ) -> tuple[list[dict], bool, str]:
-    """NFPC 또는 NFTC 행정규칙 전체 페이지 수집 및 직전본 병렬 비교"""
     grouped: dict[str, dict[str, ET.Element]] = {}
     any_ok = False
     last_err = "OK"
@@ -1252,7 +1268,6 @@ def draft_sort_key(item: dict) -> tuple[str, int]:
 
 
 def fetch_notice_summary(url: str) -> str:
-    """국민참여입법센터 예고 상세 페이지에서 '2. 주요내용' 또는 '1. 개정이유' 추출"""
     if not url or "opinion.lawmaking.go.kr/gcom/" not in url:
         return ""
     try:
@@ -1281,7 +1296,6 @@ def fetch_notice_summary(url: str) -> str:
 
 
 def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
-    """시트 2: 국민참여입법센터 입법예고(ogLmPp) + 행정예고(admpp) 수집"""
     t_all = time.monotonic()
     today_digits = now.strftime("%Y%m%d")
     st_yd = (now - timedelta(days=ADMPP_LOOKBACK_DAYS)).strftime("%Y%m%d")
@@ -1580,7 +1594,7 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v1.9 시작")
+    log("fetch_laws.py v2.0 시작")
     existing = load_existing_data()
 
     new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
