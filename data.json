@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026.12.21 13:03 KST",
-  "lastAttemptAt": "2026.12.21 13:03 KST",
+  "updatedAt": "2026.12.21 14:03 KST",
+  "lastAttemptAt": "2026.12.21 14:03 KST",
   "apiStatus": "OK",
   "confirmedLaws": [
     {
@@ -3807,13 +3807,23 @@
           "name": "전기저장시설의 화재안전기술기준(NFTC 607) 신ㆍ구조문대비표.hwp",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11272882/ECSUMKKTO55A7NA6SQ9U",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47810?announceType=TYPE6&mappingAdmRulSeq=2000000333246&edYd=20261221&asndOfiNm=국립소방연구원&stYd=20260604",
-          "isComparison": true
+          "isComparison": true,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11272882",
+            "viewDidCf": "ECSUMKKTO55A7NA6SQ9U"
+          }
         },
         {
           "name": "전기저장시설의 화재안전기술기준(NFTC 607) 일부개정안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11272880/ZL6AFINK2GPZPCCXENW4",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47810?announceType=TYPE6&mappingAdmRulSeq=2000000333246&edYd=20261221&asndOfiNm=국립소방연구원&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11272880",
+            "viewDidCf": "ZL6AFINK2GPZPCCXENW4"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47810?announceType=TYPE6&mappingAdmRulSeq=2000000333246&edYd=20261221&asndOfiNm=국립소방연구원&stYd=20260604",
@@ -3833,7 +3843,12 @@
           "name": "간이형수신기의 성능인증 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11259892/UGMRLNA0QQDCMUURE35Y",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47796?announceType=TYPE6&mappingAdmRulSeq=2000000333144&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11259892",
+            "viewDidCf": "UGMRLNA0QQDCMUURE35Y"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47796?announceType=TYPE6&mappingAdmRulSeq=2000000333144&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -3853,7 +3868,12 @@
           "name": "비상경보설비의 축전지의 성능인증 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11259890/RYESM34NNGVXIJ4ND7V9",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47794?announceType=TYPE6&mappingAdmRulSeq=2000000333142&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11259890",
+            "viewDidCf": "RYESM34NNGVXIJ4ND7V9"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47794?announceType=TYPE6&mappingAdmRulSeq=2000000333142&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -3873,7 +3893,12 @@
           "name": "자동폐쇄장치의 성능인증 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11259950/LNPTTY42WYME1M13BV6U",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47792?announceType=TYPE6&mappingAdmRulSeq=2000000333140&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11259950",
+            "viewDidCf": "LNPTTY42WYME1M13BV6U"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47792?announceType=TYPE6&mappingAdmRulSeq=2000000333140&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -3893,7 +3918,12 @@
           "name": "자동화재속보설비의 속보기의 성능인증 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11259948/YGKUGRI7CZPWKKVZ71GC",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47790?announceType=TYPE6&mappingAdmRulSeq=2000000333138&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11259948",
+            "viewDidCf": "YGKUGRI7CZPWKKVZ71GC"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47790?announceType=TYPE6&mappingAdmRulSeq=2000000333138&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -3913,7 +3943,12 @@
           "name": "중계기의 형식승인 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11259910/93NBCYG6PZBI70UM5B6G",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47788?announceType=TYPE6&mappingAdmRulSeq=2000000333136&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11259910",
+            "viewDidCf": "93NBCYG6PZBI70UM5B6G"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47788?announceType=TYPE6&mappingAdmRulSeq=2000000333136&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -3933,7 +3968,12 @@
           "name": "소방전원공급장치의 성능인증 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11259888/75SBSB1ISZPBEUTUQVMC",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47786?announceType=TYPE6&mappingAdmRulSeq=2000000333128&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11259888",
+            "viewDidCf": "75SBSB1ISZPBEUTUQVMC"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47786?announceType=TYPE6&mappingAdmRulSeq=2000000333128&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -3953,7 +3993,12 @@
           "name": "예비전원의 성능인증 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11259952/VNU7R55LCPP9JFFQIAGQ",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47784?announceType=TYPE6&mappingAdmRulSeq=2000000333126&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11259952",
+            "viewDidCf": "VNU7R55LCPP9JFFQIAGQ"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47784?announceType=TYPE6&mappingAdmRulSeq=2000000333126&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -3973,7 +4018,12 @@
           "name": "휴대용비상조명등의 성능인증 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11259886/8M4HWO6Z0J4DN2VAT6DB",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47746?announceType=TYPE6&mappingAdmRulSeq=2000000333094&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11259886",
+            "viewDidCf": "8M4HWO6Z0J4DN2VAT6DB"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47746?announceType=TYPE6&mappingAdmRulSeq=2000000333094&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4032,7 +4082,12 @@
           "name": "유수제어밸브의 형식승인 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11222064/Y1Q7G4FW15FXY2VEZQQW",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47710?announceType=TYPE6&mappingAdmRulSeq=2000000332790&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11222064",
+            "viewDidCf": "Y1Q7G4FW15FXY2VEZQQW"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47710?announceType=TYPE6&mappingAdmRulSeq=2000000332790&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4052,7 +4107,12 @@
           "name": "성능인증의 대상이 되는 소방용품의 품목에 관한 고시 폐지 고시안.pdf",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11222062/D4VT5QYB3HYHCQDHEIF6",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47696?announceType=TYPE6&mappingAdmRulSeq=2000000332818&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11222062",
+            "viewDidCf": "D4VT5QYB3HYHCQDHEIF6"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47696?announceType=TYPE6&mappingAdmRulSeq=2000000332818&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4098,13 +4158,23 @@
           "name": "소화전의 형식승인 및 제품검사의 기술기준 일부개정고시안.pdf",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11189460/86RP9PH2P37YYLUA1BZV",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47620?announceType=TYPE6&mappingAdmRulSeq=2000000332374&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11189460",
+            "viewDidCf": "86RP9PH2P37YYLUA1BZV"
+          }
         },
         {
           "name": "소화전의 형식승인 및 제품검사의 기술기준(규제영향분석서)_20261022.pdf",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11189422/SH6HZ72Q2LPJNHNYA78I",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47620?announceType=TYPE6&mappingAdmRulSeq=2000000332374&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11189422",
+            "viewDidCf": "SH6HZ72Q2LPJNHNYA78I"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47620?announceType=TYPE6&mappingAdmRulSeq=2000000332374&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4124,19 +4194,34 @@
           "name": "(개정본문) 스프링클러설비의 화재안전성능기준.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135362/Z0JDXCV9LU8BYBDNFE97",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47512?announceType=TYPE6&mappingAdmRulSeq=2000000331770&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11135362",
+            "viewDidCf": "Z0JDXCV9LU8BYBDNFE97"
+          }
         },
         {
           "name": "스프링클러설비의 화재안전성능기준(NFPC 103)(규제영향분석서)_.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135364/I6BKE47E4PQPWJ0FWGII",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47512?announceType=TYPE6&mappingAdmRulSeq=2000000331770&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11135364",
+            "viewDidCf": "I6BKE47E4PQPWJ0FWGII"
+          }
         },
         {
           "name": "스프링클러설비의 화재안전성능기준(NFPC 103)일부개정(안).hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135360/CZTO55VY083JUKOJO10A",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47512?announceType=TYPE6&mappingAdmRulSeq=2000000331770&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11135360",
+            "viewDidCf": "CZTO55VY083JUKOJO10A"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47512?announceType=TYPE6&mappingAdmRulSeq=2000000331770&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4156,13 +4241,23 @@
           "name": "1.(개정본문) 무선통신보조설비의 화재안전성능기준.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11134964/EEFETVIWFK9HJX53N9K9",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47510?announceType=TYPE6&mappingAdmRulSeq=2000000331768&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11134964",
+            "viewDidCf": "EEFETVIWFK9HJX53N9K9"
+          }
         },
         {
           "name": "1.「무선통신보조설비의  화재안전성능기준(NFPC 503)」일부개정(안).hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11134918/G5FVBV7MXWZWP66KO7K7",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47510?announceType=TYPE6&mappingAdmRulSeq=2000000331768&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11134918",
+            "viewDidCf": "G5FVBV7MXWZWP66KO7K7"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47510?announceType=TYPE6&mappingAdmRulSeq=2000000331768&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4182,13 +4277,23 @@
           "name": "2.(개정본문) 건설현장의 화재안전성능기준.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135274/CYNV38QB68AOL4GNOAFV",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47508?announceType=TYPE6&mappingAdmRulSeq=2000000331766&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11135274",
+            "viewDidCf": "CYNV38QB68AOL4GNOAFV"
+          }
         },
         {
           "name": "2.「건설현장의 화재안전성능기준(NFPC 606)」일부개정(안).hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135272/NAFUD69LR8LF2SL7AJOP",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47508?announceType=TYPE6&mappingAdmRulSeq=2000000331766&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11135272",
+            "viewDidCf": "NAFUD69LR8LF2SL7AJOP"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47508?announceType=TYPE6&mappingAdmRulSeq=2000000331766&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4208,19 +4313,34 @@
           "name": "(개정본문) 자동화재탐지설 및 시각경보장치의 화재안전성능기준.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135282/REQQLYW5I6XVMW230F9N",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47506?announceType=TYPE6&mappingAdmRulSeq=2000000331786&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11135282",
+            "viewDidCf": "REQQLYW5I6XVMW230F9N"
+          }
         },
         {
           "name": "자동화재탐지설비 및 시각경보장치의 화재안전성능기준(NFPC 203) 일부개정(안).hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135280/2CMBPLKVRY4H8QAHBL2Y",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47506?announceType=TYPE6&mappingAdmRulSeq=2000000331786&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11135280",
+            "viewDidCf": "2CMBPLKVRY4H8QAHBL2Y"
+          }
         },
         {
           "name": "자동화재탐지설비 및 시각경보장치의 화재안전성능기준(NFPC 203)(규제영향분석서)_.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135358/VU5EFY8HVKCEXGV1OJ0V",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47506?announceType=TYPE6&mappingAdmRulSeq=2000000331786&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11135358",
+            "viewDidCf": "VU5EFY8HVKCEXGV1OJ0V"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47506?announceType=TYPE6&mappingAdmRulSeq=2000000331786&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4240,13 +4360,23 @@
           "name": "3..(개정본문) 전기저장시설의 화재안전성능기준.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135278/OX9SA08REZ1O83GZR3SR",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47504?announceType=TYPE6&mappingAdmRulSeq=2000000331784&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11135278",
+            "viewDidCf": "OX9SA08REZ1O83GZR3SR"
+          }
         },
         {
           "name": "3.「전기저장시설의 화재안전성능기준(NFPC 607)」일부개정(안).hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11135148/SZNU9T4JH1HFK1IRYIOT",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47504?announceType=TYPE6&mappingAdmRulSeq=2000000331784&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11135148",
+            "viewDidCf": "SZNU9T4JH1HFK1IRYIOT"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47504?announceType=TYPE6&mappingAdmRulSeq=2000000331784&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4266,7 +4396,12 @@
           "name": "★ 국가소방용품인증심의위원회 운영에 관한 규정(소방청 예규)안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11032108/02CSQ0WQKMVG4NN4RHT3",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47288?announceType=TYPE6&mappingAdmRulSeq=2000000330234&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11032108",
+            "viewDidCf": "02CSQ0WQKMVG4NN4RHT3"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47288?announceType=TYPE6&mappingAdmRulSeq=2000000330234&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4286,25 +4421,45 @@
           "name": "위험물안전관리에 관한 세부기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11001108/0ZDMYNISQRG0BZDCAU3J",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47222?announceType=TYPE6&mappingAdmRulSeq=2000000329930&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11001108",
+            "viewDidCf": "0ZDMYNISQRG0BZDCAU3J"
+          }
         },
         {
           "name": "위험물안전관리에 관한 세부기준 일부개정고시안.pdf",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11001110/LRXKRZGJ3PF9JVKTGTAV",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47222?announceType=TYPE6&mappingAdmRulSeq=2000000329930&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "11001110",
+            "viewDidCf": "LRXKRZGJ3PF9JVKTGTAV"
+          }
         },
         {
           "name": "조문별제개정이유서(위험물안전관리에 관한 세부기준 일부개정고시안).hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11001112/EKN37OITRU5561QXKBTD",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47222?announceType=TYPE6&mappingAdmRulSeq=2000000329930&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11001112",
+            "viewDidCf": "EKN37OITRU5561QXKBTD"
+          }
         },
         {
           "name": "조문별제개정이유서(위험물안전관리에 관한 세부기준 일부개정고시안).pdf",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11001114/GPKPMSS9MKLC222R319E",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47222?announceType=TYPE6&mappingAdmRulSeq=2000000329930&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "11001114",
+            "viewDidCf": "GPKPMSS9MKLC222R319E"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47222?announceType=TYPE6&mappingAdmRulSeq=2000000329930&edYd=20261221&asndOfiNm=소방청&stYd=20260604",
@@ -4324,7 +4479,12 @@
           "name": "소화약제의 형식승인 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//10975954/TGPE3CGZVDZEUPVP5JXE",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47128?announceType=TYPE6&mappingAdmRulSeq=2000000329630&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "10975954",
+            "viewDidCf": "TGPE3CGZVDZEUPVP5JXE"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47128?announceType=TYPE6&mappingAdmRulSeq=2000000329630&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
@@ -4357,7 +4517,12 @@
           "name": "「소방 공사감리원 업무대행자 지정 등에 관한 기준」 고시 제정안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//10942070/6U0CN4APBFVGZXD3E5PQ",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47054?announceType=TYPE6&mappingAdmRulSeq=2000000329212&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "10942070",
+            "viewDidCf": "6U0CN4APBFVGZXD3E5PQ"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47054?announceType=TYPE6&mappingAdmRulSeq=2000000329212&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
@@ -4377,7 +4542,12 @@
           "name": "「예방소방업무처리규정」 훈령 개정안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//10942072/J3GWF4ISW39RUM3WAB2V",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47052?announceType=TYPE6&mappingAdmRulSeq=2000000329210&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "10942072",
+            "viewDidCf": "J3GWF4ISW39RUM3WAB2V"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47052?announceType=TYPE6&mappingAdmRulSeq=2000000329210&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
@@ -4397,7 +4567,12 @@
           "name": "과압배출구의 성능인증 및 제품검사의 기술기준 일부개정안.hwp",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//10892602/VWRID0C0MWG9ZCL1X45P",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46944?announceType=TYPE6&mappingAdmRulSeq=2000000328670&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "10892602",
+            "viewDidCf": "VWRID0C0MWG9ZCL1X45P"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46944?announceType=TYPE6&mappingAdmRulSeq=2000000328670&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
@@ -4417,13 +4592,23 @@
           "name": "규제영향분석서(자동차압급기댐퍼의 성능인증 및 제품검사의 기술기준).hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//10879840/CXGOTNY5JVGWHV2YR3UT",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46916?announceType=TYPE6&mappingAdmRulSeq=2000000328450&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "ogLm",
+            "viewFileSeq": "10879840",
+            "viewDidCf": "CXGOTNY5JVGWHV2YR3UT"
+          }
         },
         {
           "name": "자동차압급기댐퍼의 성능인증 및 제품검사의 기술기준 일부개정고시안.hwpx",
           "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//10879842/OF2882AU2IXEJVV6LB7U",
           "viewUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46916?announceType=TYPE6&mappingAdmRulSeq=2000000328450&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
-          "isComparison": false
+          "isComparison": false,
+          "docView": {
+            "viewType": "adLm",
+            "viewFileSeq": "10879842",
+            "viewDidCf": "OF2882AU2IXEJVV6LB7U"
+          }
         }
       ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46916?announceType=TYPE6&mappingAdmRulSeq=2000000328450&edYd=20261221&pageIndex=2&asndOfiNm=소방청&stYd=20260604",
