@@ -16,19 +16,23 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.1)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.3)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
 MAX_DIRECT_DIFFS = 30
 FILTER_VER = 4
-DETAIL_VER = 7
+DETAIL_VER = 9
 ADMPP_LOOKBACK_DAYS = 200
 
 _THREAD_LOCAL = threading.local()
 
 _ADMRUL_HEADING_RE = re.compile(
     r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?|\d+(?:\.\d+){1,3})(?=\s+[가-힣(]|\(|$)"
+)
+
+_HISTORY_TAG_RE = re.compile(
+    r"(?:<|\[)\s*(?:개정|신설|삭제|전문개정|전부개정|일부개정|본조신설|제목개정)[^>\]\n]{0,40}(?:>|\])"
 )
 
 FIRE_KEYWORDS = (
@@ -177,7 +181,9 @@ def clean_text(text: str) -> str:
 
 
 def normalize_for_diff(text: str) -> str:
-    return re.sub(r"\s+", " ", clean_text(text)).strip()
+    """<개정 ...>, <신설 ...>, <삭제 ...> 이력 태그와 공백 차이를 무시하고 본문만 비교"""
+    stripped = _HISTORY_TAG_RE.sub("", clean_text(text))
+    return re.sub(r"\s+", "", stripped).strip()
 
 
 def extract_latest_addendum_block(text: str) -> str:
@@ -254,7 +260,7 @@ def pick_latest_addendum(body_root: ET.Element, prom_digits: str) -> str:
 
 
 def is_noise_diff(text: str) -> bool:
-    stripped = re.sub(r"\s+", "", text or "")
+    stripped = re.sub(r"\s+", "", _HISTORY_TAG_RE.sub("", text or ""))
     if not stripped:
         return True
     return bool(
@@ -406,6 +412,29 @@ def extract_admrul_sections(body_root: ET.Element) -> list[tuple[str, str, str]]
             sections.append(("본문", "행정규칙 본문", joined))
 
     return sections
+
+
+def extract_admrul_addendum_fallback(body_root: ET.Element) -> str:
+    """NFTC 등 별도 <부칙내용> 태그가 없는 행정규칙에서 본문 부칙 또는 1.3 시행일·경과조치 추출"""
+    all_lines: list[str] = []
+    for el in body_root.findall(".//조문내용"):
+        txt = get_full_text(el)
+        if txt:
+            all_lines.extend(line.strip() for line in txt.splitlines() if line.strip())
+
+    joined_all = "\n".join(all_lines)
+    m_부칙 = re.search(r"(?m)(^\s*부\s*칙\b[\s\S]*)$", joined_all)
+    if m_부칙:
+        cand = m_부칙.group(1).strip()
+        if len(cand) >= 10:
+            return cand
+
+    secs = extract_admrul_sections(body_root)
+    sec_13 = [body for key, _, body in secs if key == "1.3" or key.startswith("1.3.")]
+    if sec_13:
+        return "\n".join(sec_13)
+
+    return ""
 
 
 def build_direct_diffs(
@@ -715,7 +744,7 @@ def fetch_law_detail(
         for i in range(max_len):
             old_txt = get_full_text(olds[i]) if i < len(olds) else ""
             new_txt = get_full_text(news[i]) if i < len(news) else ""
-            if old_txt == new_txt or (not old_txt and not new_txt):
+            if normalize_for_diff(old_txt) == normalize_for_diff(new_txt) or (not old_txt and not new_txt):
                 continue
             if is_noise_diff(old_txt) and is_noise_diff(new_txt):
                 continue
@@ -812,6 +841,9 @@ def fetch_admrul_detail(
             addendum = "\n".join(
                 txt for el in body_root.findall(".//부칙/조문내용") if (txt := get_full_text(el))
             )
+        if not addendum:
+            addendum = extract_admrul_addendum_fallback(body_root)
+
         rev_reason = get_combined_text(body_root, [".//제개정이유내용", ".//개정이유내용", ".//제개정이유"])
         if rev_reason:
             reason = rev_reason[:1200]
@@ -1296,51 +1328,82 @@ def extract_link_url(tag, base_url: str) -> str:
     return ""
 
 
+def build_opinion_file_url(file_seq: str, file_key: str, scripts_text: str, page_url: str) -> str:
+    """입법센터 페이지 내 fnDownload 스크립트에서 실제 다운로드 URL 패턴 추출"""
+    m_fn = re.search(r"function\s+fnDownload\s*\([^)]*\)\s*\{([^}]{0,800})\}", scripts_text, flags=re.DOTALL)
+    if m_fn:
+        body = m_fn.group(1)
+        m_path = re.search(r"['\"](/[^'\"?#]+)['\"]", body)
+        if m_path:
+            base_path = urljoin(page_url, m_path.group(1))
+            if "fileKey" in body or "atchFile" in body or "fileSeq" in body:
+                sep = "&" if "?" in base_path else "?"
+                return f"{base_path}{sep}fileSeq={file_seq}&fileKey={file_key}"
+            return f"{base_path}/{file_seq}/{file_key}"
+    return urljoin(page_url, f"/file/download/{file_seq}/{file_key}")
+
+
 def fetch_notice_detail(url: str) -> tuple[str, list[dict]]:
-    """국민참여입법센터 예고 상세 페이지에서 주요내용 + 첨부파일(신·구조문대비표 등) 추출"""
+    """국민참여입법센터 예고 상세 페이지에서 주요내용 + 첨부파일(<button> fnDownload/docOpen 포함) 추출"""
     if not url or "opinion.lawmaking.go.kr/gcom/" not in url:
         return "", []
     try:
         res = http_get(url, timeout=(6, 12), retries=0)
         soup = BeautifulSoup(res.text, "html.parser")
+        scripts_text = "\n".join(s.get_text(" ", strip=False) for s in soup.find_all("script"))
 
         attachments: list[dict] = []
         seen_names: set[str] = set()
         file_ext_re = re.compile(r"\.(hwp|hwpx|pdf|doc|docx|xls|xlsx|zip)\b", re.IGNORECASE)
 
-        for a in soup.find_all("a"):
-            name = a.get_text(" ", strip=True)
-            href = (a.get("href") or "").strip()
-            onclick = (a.get("onclick") or "").strip()
+        # 1) <button onclick="fnDownload('seq','key')"> 방식 (입법센터 표준)
+        for btn in soup.find_all(["button", "a"]):
+            onclick = (btn.get("onclick") or "").strip()
+            name = btn.get_text(" ", strip=True)
+            if not name or len(name) > 160:
+                continue
+            if any(skip in name for skip in ("바로보기", "미리보기", "다운로드")):
+                continue
+
+            m_dl = re.search(r"fnDownload\s*\(\s*['\"]?(\d+)['\"]?\s*,\s*['\"]([^'\"]+)['\"]", onclick)
+            if m_dl:
+                if name in seen_names:
+                    continue
+                seen_names.add(name)
+                f_seq, f_key = m_dl.group(1), m_dl.group(2)
+                dl_url = build_opinion_file_url(f_seq, f_key, scripts_text, url)
+                view_url = ""
+                parent = btn.parent
+                if parent is not None:
+                    for sib in parent.find_all(["button", "a"]):
+                        s_oc = (sib.get("onclick") or "").strip()
+                        if "docOpen" in s_oc:
+                            view_url = url
+                            break
+                is_comp = ("대비표" in name) or ("신" in name and "구" in name and "조문" in name)
+                attachments.append({
+                    "name": name,
+                    "downloadUrl": dl_url,
+                    "viewUrl": view_url,
+                    "isComparison": is_comp,
+                })
+                continue
+
+            # 2) 일반 <a href> 파일 링크 방식
+            href = (btn.get("href") or "").strip()
             is_file = bool(file_ext_re.search(name)) or any(
                 k in (href + " " + onclick).lower()
                 for k in ("filedown", "download", "atchfile", "getfile", "file/down")
             )
-            if not is_file or not name or len(name) > 160:
-                continue
-            if any(skip in name for skip in ("바로보기", "미리보기", "다운로드")):
-                continue
-            if name in seen_names:
+            if not is_file or name in seen_names:
                 continue
             seen_names.add(name)
-
-            dl_url = extract_link_url(a, url) or url
-            view_url = ""
-            parent = a.parent
-            if parent is not None:
-                for sib in parent.find_all(["a", "button"]):
-                    stxt = sib.get_text(" ", strip=True)
-                    if "바로보기" in stxt or "미리보기" in stxt:
-                        cand_v = extract_link_url(sib, url)
-                        if cand_v:
-                            view_url = cand_v
-                        break
-
+            dl_url = extract_link_url(btn, url) or url
             is_comp = ("대비표" in name) or ("신" in name and "구" in name and "조문" in name)
             attachments.append({
                 "name": name,
                 "downloadUrl": dl_url,
-                "viewUrl": view_url,
+                "viewUrl": "",
                 "isComparison": is_comp,
             })
 
@@ -1670,7 +1733,7 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v2.1 시작")
+    log("fetch_laws.py v2.3 시작")
     existing = load_existing_data()
 
     new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
