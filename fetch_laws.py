@@ -16,13 +16,13 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.0)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.1)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
 MAX_DIRECT_DIFFS = 30
 FILTER_VER = 4
-DETAIL_VER = 6
+DETAIL_VER = 7
 ADMPP_LOOKBACK_DAYS = 200
 
 _THREAD_LOCAL = threading.local()
@@ -180,14 +180,30 @@ def normalize_for_diff(text: str) -> str:
     return re.sub(r"\s+", " ", clean_text(text)).strip()
 
 
-def detect_apply_type(text: str) -> str:
+def extract_latest_addendum_block(text: str) -> str:
+    """여러 부칙이 누적된 텍스트에서 가장 마지막(최신) 부칙 블록만 추출"""
     if not text:
-        return "신규적용"
-    if any(k in text for k in ["소급", "기존 특정소방대상물", "이미 설치된", "종전의 특정소방대상물", "설치되어 있는"]):
+        return ""
+    parts = [p.strip() for p in re.split(r"(?m)(?=^\s*부칙\b)", text) if p.strip()]
+    return parts[-1] if parts else text
+
+
+def detect_apply_type(latest_addendum_text: str) -> str:
+    """최신 부칙 기준으로 소급적용 / 유예기간 / 즉시적용 판별 (기본 건축허가 경과조치 제외)"""
+    if not latest_addendum_text:
+        return "즉시적용"
+    if any(
+        k in latest_addendum_text
+        for k in ("소급", "기존 특정소방대상물", "이미 설치된", "종전의 특정소방대상물", "설치되어 있는")
+    ):
         return "소급적용"
-    if any(k in text for k in ["유예", "경과조치", "년 이내", "개월 이내", "부터 적용", "건축허가", "착공신고"]):
+    if (
+        "유예" in latest_addendum_text
+        or re.search(r"(?:시행일|공포일|발령일).{0,25}\d+\s*(?:년|개월)\s*이내", latest_addendum_text)
+        or re.search(r"\d+\s*(?:년|개월)\s*이내(?:에|까지).{0,20}(?:설치|보완|갖추|적합|교체)", latest_addendum_text)
+    ):
         return "유예기간"
-    return "신규적용"
+    return "즉시적용"
 
 
 def get_full_text(elem: ET.Element | None) -> str:
@@ -619,7 +635,6 @@ def find_prev_admrul_from_history(
 
 
 def extract_annex_links(body_root: ET.Element, law_name: str) -> tuple[list[str], list[dict]]:
-    """시행령 별표 2·4 PDF/HWP 첨부파일 링크 추출"""
     annex_tags = []
     annex_links = []
     if "소방시설 설치 및 관리에 관한 법률 시행령" not in law_name:
@@ -736,7 +751,8 @@ def fetch_law_detail(
         else:
             log(f"[법령 직접비교 실패] {law_name} | 직전본 MST={prev_mst}: {p_status}")
 
-    log(f"[법령 상세 완료] {law_name} | 방식={diff_source} | diffs={len(diffs)}건 | 별표파일={len(annex_links)}건 ({time.monotonic() - t0:.1f}s)")
+    apply_type = detect_apply_type(extract_latest_addendum_block(latest_addendum))
+    log(f"[법령 상세 완료] {law_name} | 방식={diff_source} | diffs={len(diffs)}건 | 적용={apply_type} | 별표파일={len(annex_links)}건 ({time.monotonic() - t0:.1f}s)")
     return {
         "id": f"law-{mst}",
         "category": category,
@@ -746,7 +762,7 @@ def fetch_law_detail(
         "annexLinks": annex_links,
         "promulgationDate": prom_date,
         "effectiveDate": eff_date,
-        "applyType": detect_apply_type(latest_addendum),
+        "applyType": apply_type,
         "reason": reason[:1200],
         "diffs": diffs[:MAX_DIRECT_DIFFS],
         "diffSource": diff_source,
@@ -829,6 +845,7 @@ def fetch_admrul_detail(
                     diffs = direct
                     diff_source = "directCompare"
 
+    latest_add_block = extract_latest_addendum_block(addendum)
     return {
         "id": f"admrul-{seq}",
         "category": cat,
@@ -838,7 +855,7 @@ def fetch_admrul_detail(
         "annexLinks": [],
         "promulgationDate": prom_dt,
         "effectiveDate": eff_dt,
-        "applyType": detect_apply_type(addendum),
+        "applyType": detect_apply_type(latest_add_block),
         "reason": reason,
         "diffs": diffs,
         "diffSource": diff_source,
@@ -1205,6 +1222,7 @@ def parse_notice_rows(
             "period": period,
             "status": status_label,
             "summary": "국민참여입법센터에 등록된 소방 관련 예고안입니다. 미확정 단계이므로 원문 및 의견수렴 결과를 참고용으로 확인하세요.",
+            "attachments": [],
             "sourceUrl": full_url,
             "filterVer": FILTER_VER,
             "_rowText": row_text,
@@ -1267,12 +1285,68 @@ def draft_sort_key(item: dict) -> tuple[str, int]:
     return (start_d, num)
 
 
-def fetch_notice_summary(url: str) -> str:
+def extract_link_url(tag, base_url: str) -> str:
+    href = (tag.get("href") or "").strip()
+    if href and not href.startswith("#") and not href.lower().startswith("javascript:"):
+        return urljoin(base_url, href)
+    onclick = (tag.get("onclick") or "").strip()
+    m = re.search(r"['\"]((?:https?://|/)[^'\"]+)['\"]", onclick)
+    if m:
+        return urljoin(base_url, m.group(1))
+    return ""
+
+
+def fetch_notice_detail(url: str) -> tuple[str, list[dict]]:
+    """국민참여입법센터 예고 상세 페이지에서 주요내용 + 첨부파일(신·구조문대비표 등) 추출"""
     if not url or "opinion.lawmaking.go.kr/gcom/" not in url:
-        return ""
+        return "", []
     try:
         res = http_get(url, timeout=(6, 12), retries=0)
         soup = BeautifulSoup(res.text, "html.parser")
+
+        attachments: list[dict] = []
+        seen_names: set[str] = set()
+        file_ext_re = re.compile(r"\.(hwp|hwpx|pdf|doc|docx|xls|xlsx|zip)\b", re.IGNORECASE)
+
+        for a in soup.find_all("a"):
+            name = a.get_text(" ", strip=True)
+            href = (a.get("href") or "").strip()
+            onclick = (a.get("onclick") or "").strip()
+            is_file = bool(file_ext_re.search(name)) or any(
+                k in (href + " " + onclick).lower()
+                for k in ("filedown", "download", "atchfile", "getfile", "file/down")
+            )
+            if not is_file or not name or len(name) > 160:
+                continue
+            if any(skip in name for skip in ("바로보기", "미리보기", "다운로드")):
+                continue
+            if name in seen_names:
+                continue
+            seen_names.add(name)
+
+            dl_url = extract_link_url(a, url) or url
+            view_url = ""
+            parent = a.parent
+            if parent is not None:
+                for sib in parent.find_all(["a", "button"]):
+                    stxt = sib.get_text(" ", strip=True)
+                    if "바로보기" in stxt or "미리보기" in stxt:
+                        cand_v = extract_link_url(sib, url)
+                        if cand_v:
+                            view_url = cand_v
+                        break
+
+            is_comp = ("대비표" in name) or ("신" in name and "구" in name and "조문" in name)
+            attachments.append({
+                "name": name,
+                "downloadUrl": dl_url,
+                "viewUrl": view_url,
+                "isComparison": is_comp,
+            })
+
+        attachments.sort(key=lambda x: (not x["isComparison"], x["name"]))
+        attachments = attachments[:10]
+
         for tag in soup.select("script, style, nav, header, footer"):
             tag.decompose()
         text = soup.get_text("\n", strip=True)
@@ -1287,12 +1361,10 @@ def fetch_notice_summary(url: str) -> str:
                 text,
                 flags=re.DOTALL,
             )
-        if not m:
-            return ""
-        body = clean_text(m.group(1))
-        return body[:1000] if body else ""
+        summary = clean_text(m.group(1))[:1000] if m else ""
+        return summary, attachments
     except Exception:
-        return ""
+        return "", []
 
 
 def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
@@ -1462,14 +1534,18 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
     target_notices = notices[:150]
     if target_notices:
         with ThreadPoolExecutor(max_workers=4) as ex:
-            fut_map = {ex.submit(fetch_notice_summary, it["sourceUrl"]): it for it in target_notices}
+            fut_map = {ex.submit(fetch_notice_detail, it["sourceUrl"]): it for it in target_notices}
             filled = 0
+            att_cnt = 0
             for fut in as_completed(fut_map):
-                summary_txt = fut.result()
+                summary_txt, atts = fut.result()
                 if summary_txt:
                     fut_map[fut]["summary"] = summary_txt
                     filled += 1
-        log(f"[입법센터 주요내용 추출] {filled}/{len(target_notices)}건 완료")
+                if atts:
+                    fut_map[fut]["attachments"] = atts
+                    att_cnt += 1
+        log(f"[입법센터 상세 추출] 주요내용 {filled}/{len(target_notices)}건 | 첨부파일 {att_cnt}/{len(target_notices)}건")
 
     log(f"[입법센터 전체 완료] {len(target_notices)}건 ({time.monotonic() - t_all:.1f}s)")
     return target_notices, ok_types
@@ -1594,7 +1670,7 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v2.0 시작")
+    log("fetch_laws.py v2.1 시작")
     existing = load_existing_data()
 
     new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
