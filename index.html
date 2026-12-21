@@ -330,15 +330,6 @@
     .diff-status.same { color: var(--muted); }
     .diff-body-row td { padding: 12px 16px; vertical-align: top; line-height: 1.72; white-space: pre-line; color: #334155; width: 50%; }
     .diff-body-row td + td { border-left: 1px solid var(--border); }
-    .diff-body-row.expanded-block td { background: #f8fafc; color: #475569; }
-    .diff-collapse-row td { padding: 0; border-top: 1px dashed #cbd5e1; border-bottom: 1px dashed #cbd5e1; background: #f1f5f9; }
-    .diff-collapse-btn {
-      width: 100%; padding: 7px 14px; font-size: 12px; font-weight: 700;
-      color: var(--blue); text-align: center; transition: background 0.15s;
-    }
-    .diff-collapse-btn:hover { background: #e2e8f0; }
-    .diff-collapse-btn.expanded { color: var(--text-sub); background: #eef2f6; }
-    .diff-collapse-btn.expanded:hover { background: #e2e8f0; color: var(--text); }
     .muted-line { color: #64748b; }
     .empty-cell-note { display: inline-block; font-size: 12px; color: #64748b; font-style: italic; margin: 2px 0; }
     .del { color: var(--red); text-decoration: line-through; background: #fee2e2; padding: 0 2px; border-radius: 3px; }
@@ -459,8 +450,6 @@
 
   <script>
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
-    const DIFF_CONTEXT_LINES = 2;
-    const DIFF_MIN_COLLAPSE_LINES = 3;
     const CLAUSE_SIM_THRESHOLD = 0.82;
 
     const FALLBACK_DATA = {
@@ -478,7 +467,6 @@
       statusFilter: null,
       sortMode: "date",
       onlyChangedDiffs: true,
-      expandedDiffBlocks: new Set(),
       equipFilter: "전체",
       search: "",
       selectedUid: null,
@@ -647,13 +635,12 @@
         tokens.push(m);
         return key;
       });
-      const split = protectedText
+      return protectedText
         .replace(/([^\n])\s*(?=[①-⑳])/g, "$1\n")
         .replace(/([^\n])\s+(?=(?:[1-9]\d?\.|[가-힣]\.))/g, "$1\n")
         .split(/\n+/)
         .map(s => s.replace(/__PROT_(\d+)__/g, (_, i) => tokens[Number(i)]).trim())
         .filter(Boolean);
-      return split;
     }
 
     function extractClauseMarker(line) {
@@ -680,7 +667,6 @@
     function normalizeClauseForSim(line) {
       return String(line || "")
         .replace(/<[^>]+>/g, "")
-        .replace(/<개정[^>]*>/g, "")
         .replace(/^(?:제\s*\d+\s*조(?:\s*의\s*\d+)?(?:\([^)]*\))?\s*)?(?:[①-⑳]|\d+\.|\d+\)|\([가-힣\d]+\)|[가-힣]\.)\s*/g, "")
         .replace(/\s+/g, "")
         .toLowerCase();
@@ -725,28 +711,6 @@
       return best;
     }
 
-    function findAmendedPair(line, counterpartLines) {
-      const norm = normalizeClauseForSim(line);
-      if (norm.length < 10) return null;
-      const marker = extractClauseMarker(line);
-
-      let best = null;
-      for (const other of counterpartLines) {
-        const oNorm = normalizeClauseForSim(other);
-        if (oNorm.length < 10) continue;
-        const sameMarker = marker && extractClauseMarker(other) === marker;
-        const score = calcCharSimilarity(norm, oNorm);
-        const prefixLen = Math.min(18, norm.length, oNorm.length);
-        const samePrefix = prefixLen >= 10 && norm.slice(0, prefixLen) === oNorm.slice(0, prefixLen);
-        if (sameMarker && score >= 0.35) {
-          if (!best || score > best.score) best = { line: other, score };
-        } else if (samePrefix && score >= 0.45) {
-          if (!best || score > best.score) best = { line: other, score };
-        }
-      }
-      return best;
-    }
-
     function diffLineWords(oLine, nLine) {
       const a = oLine.split(/(\s+)/);
       const b = nLine.split(/(\s+)/);
@@ -783,122 +747,100 @@
     }
 
     function computeAlignedDiffRows(oldText, newText) {
+      const oTrim = stripRawTags(oldText || "").trim();
+      const nTrim = stripRawTags(newText || "").trim();
+
+      if (!oTrim || oTrim === "(신설)") {
+        return [{
+          type: "changed",
+          oldHtml: `<span class="empty-cell-note">신설 조문 (현행 없음)</span>`,
+          newHtml: `<span class="ins">${escapeHtml(splitClauseLines(newText).join("\n"))}</span>`
+        }];
+      }
+      if (!nTrim || nTrim === "(삭제)") {
+        return [{
+          type: "changed",
+          oldHtml: `<span class="del">${escapeHtml(splitClauseLines(oldText).join("\n"))}</span>`,
+          newHtml: `<span class="empty-cell-note">삭제된 조문</span>`
+        }];
+      }
+
       const oldLines = splitClauseLines(oldText);
       const newLines = splitClauseLines(newText);
+      const usedOld = new Set();
+      const pairs = new Array(newLines.length).fill(-1);
 
-      const m = oldLines.length, n = newLines.length;
-      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
-      for (let i = m - 1; i >= 0; i--) {
-        for (let j = n - 1; j >= 0; j--) {
-          dp[i][j] = oldLines[i].trim() === newLines[j].trim()
-            ? dp[i + 1][j + 1] + 1
-            : Math.max(dp[i + 1][j], dp[i][j + 1]);
-        }
-      }
+      for (let j = 0; j < newLines.length; j++) {
+        const nMarker = extractClauseMarker(newLines[j]);
+        const nNorm = normalizeClauseForSim(newLines[j]);
+        let bestIdx = -1;
+        let bestScore = -1;
 
-      const matchedOld = new Set();
-      const matchedNew = new Set();
-      const rawRows = [];
-      let i = 0, j = 0;
-
-      while (i < m && j < n) {
-        if (oldLines[i].trim() === newLines[j].trim()) {
-          matchedOld.add(i);
-          matchedNew.add(j);
-          rawRows.push({ type: "same", oldHtml: escapeHtml(oldLines[i]), newHtml: escapeHtml(newLines[j]) });
-          i++; j++;
-        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-          const sameMatch = findBestClauseMatch(oldLines[i], newLines);
-          if (sameMatch) {
-            matchedOld.add(i);
-            rawRows.push({ type: "same", oldHtml: `<span class="muted-line">${escapeHtml(oldLines[i])}</span>`, newHtml: "" });
-          } else {
-            const pair = findAmendedPair(oldLines[i], newLines);
-            const nIdx = pair ? newLines.indexOf(pair.line) : -1;
-            if (pair && nIdx !== -1 && !matchedNew.has(nIdx)) {
-              matchedOld.add(i);
-              matchedNew.add(nIdx);
-              const wd = diffLineWords(oldLines[i], pair.line);
-              rawRows.push({ type: "changed", oldHtml: wd.o, newHtml: wd.n });
-            } else {
-              rawRows.push({ type: "changed", oldHtml: `<span class="del">${escapeHtml(oldLines[i])}</span>`, newHtml: "" });
-            }
+        for (let i = 0; i < oldLines.length; i++) {
+          if (usedOld.has(i)) continue;
+          const oMarker = extractClauseMarker(oldLines[i]);
+          const oNorm = normalizeClauseForSim(oldLines[i]);
+          if (nMarker && oMarker && nMarker !== oMarker) continue;
+          if (nNorm === oNorm) {
+            bestIdx = i;
+            bestScore = 2;
+            break;
           }
-          i++;
-        } else {
-          if (matchedNew.has(j)) {
-            j++;
-            continue;
+          const score = calcCharSimilarity(nNorm, oNorm);
+          if (score >= 0.42 && score > bestScore) {
+            bestScore = score;
+            bestIdx = i;
           }
-          const sameMatch = findBestClauseMatch(newLines[j], oldLines);
-          if (sameMatch) {
-            matchedNew.add(j);
-            rawRows.push({ type: "same", oldHtml: "", newHtml: `<span class="muted-line">${escapeHtml(newLines[j])}</span>` });
-          } else {
-            const pair = findAmendedPair(newLines[j], oldLines);
-            const oIdx = pair ? oldLines.indexOf(pair.line) : -1;
-            if (pair && oIdx !== -1 && !matchedOld.has(oIdx)) {
-              matchedOld.add(oIdx);
-              matchedNew.add(j);
-              const wd = diffLineWords(pair.line, newLines[j]);
-              rawRows.push({ type: "changed", oldHtml: wd.o, newHtml: wd.n });
-            } else {
-              rawRows.push({ type: "changed", oldHtml: "", newHtml: `<span class="ins">${escapeHtml(newLines[j])}</span>` });
-            }
-          }
-          j++;
         }
-      }
 
-      while (i < m) {
-        if (!matchedOld.has(i)) {
-          const sameMatch = findBestClauseMatch(oldLines[i], newLines);
-          rawRows.push({
-            type: sameMatch ? "same" : "changed",
-            oldHtml: sameMatch ? `<span class="muted-line">${escapeHtml(oldLines[i])}</span>` : `<span class="del">${escapeHtml(oldLines[i])}</span>`,
-            newHtml: ""
-          });
+        if (bestIdx !== -1) {
+          pairs[j] = bestIdx;
+          usedOld.add(bestIdx);
         }
-        i++;
-      }
-
-      while (j < n) {
-        if (!matchedNew.has(j)) {
-          const sameMatch = findBestClauseMatch(newLines[j], oldLines);
-          rawRows.push({
-            type: sameMatch ? "same" : "changed",
-            oldHtml: "",
-            newHtml: sameMatch ? `<span class="muted-line">${escapeHtml(newLines[j])}</span>` : `<span class="ins">${escapeHtml(newLines[j])}</span>`
-          });
-        }
-        j++;
       }
 
       const oldParts = [];
       const newParts = [];
+      let hasChanged = false;
       let addedNewNote = false;
-      const hasAnyNewLine = rawRows.some(r => !r.oldHtml && r.newHtml);
 
-      for (const r of rawRows) {
-        const oEmpty = !r.oldHtml;
-        const nEmpty = !r.newHtml;
+      for (let j = 0; j < newLines.length; j++) {
+        const nLine = newLines[j];
+        const i = pairs[j];
 
-        if (oEmpty && !nEmpty) {
-          if (hasAnyNewLine && !addedNewNote) {
+        if (i === -1) {
+          hasChanged = true;
+          if (!addedNewNote) {
             oldParts.push(`<span class="empty-cell-note">신설 항목 (현행 없음)</span>`);
             addedNewNote = true;
           }
-          newParts.push(r.newHtml);
-        } else if (!oEmpty && nEmpty) {
-          oldParts.push(r.oldHtml);
+          newParts.push(`<span class="ins">${escapeHtml(nLine)}</span>`);
+          continue;
+        }
+
+        const oLine = oldLines[i];
+        const sameExact = normalizeClauseForSim(oLine) === normalizeClauseForSim(nLine) && !hasConflictingNumbers(oLine, nLine);
+        const matchObj = findBestClauseMatch(oLine, [nLine]);
+
+        if (sameExact || (matchObj && !hasConflictingNumbers(oLine, nLine) && stripRawTags(oLine).trim() === stripRawTags(nLine).trim())) {
+          oldParts.push(`<span class="muted-line">${escapeHtml(oLine)}</span>`);
+          newParts.push(`<span class="muted-line">${escapeHtml(nLine)}</span>`);
         } else {
-          oldParts.push(r.oldHtml);
-          newParts.push(r.newHtml);
+          hasChanged = true;
+          const wd = diffLineWords(oLine, nLine);
+          oldParts.push(wd.o);
+          newParts.push(wd.n);
         }
       }
 
+      for (let i = 0; i < oldLines.length; i++) {
+        if (usedOld.has(i)) continue;
+        hasChanged = true;
+        oldParts.push(`<span class="del">${escapeHtml(oldLines[i])}</span>`);
+      }
+
       return [{
-        type: rawRows.some(r => r.type === "changed") ? "changed" : "same",
+        type: hasChanged ? "changed" : "same",
         oldHtml: oldParts.join("\n"),
         newHtml: newParts.join("\n")
       }];
@@ -1461,31 +1403,23 @@
       state.statusFilter = null;
       state.equipFilter = "전체";
       state.selectedUid = null;
-      state.expandedDiffBlocks.clear();
       render();
     }
-    function setCategory(cat) { state.category = cat; state.quickAnnex = null; state.selectedUid = null; state.expandedDiffBlocks.clear(); render(); }
-    function toggleQuickAnnex(a) { state.quickAnnex = state.quickAnnex === a ? null : a; state.category = "전체"; state.selectedUid = null; state.expandedDiffBlocks.clear(); render(); }
+    function setCategory(cat) { state.category = cat; state.quickAnnex = null; state.selectedUid = null; render(); }
+    function toggleQuickAnnex(a) { state.quickAnnex = state.quickAnnex === a ? null : a; state.category = "전체"; state.selectedUid = null; render(); }
     function toggleStatusFilter(key) {
       state.statusFilter = state.statusFilter === key ? null : key;
       state.selectedUid = null;
-      state.expandedDiffBlocks.clear();
       render();
     }
     function setSortMode(mode) { state.sortMode = mode; render(); }
     function toggleChangedOnly() {
       state.onlyChangedDiffs = !state.onlyChangedDiffs;
-      state.expandedDiffBlocks.clear();
       render();
     }
-    function toggleDiffBlock(key) {
-      if (state.expandedDiffBlocks.has(key)) state.expandedDiffBlocks.delete(key);
-      else state.expandedDiffBlocks.add(key);
-      render();
-    }
-    function setEquipFilter(g) { state.equipFilter = g; state.expandedDiffBlocks.clear(); render(); }
+    function setEquipFilter(g) { state.equipFilter = g; render(); }
     function setSearch(v) { state.search = v; render(); }
-    function selectItem(uid) { state.selectedUid = uid; state.equipFilter = "전체"; state.expandedDiffBlocks.clear(); render(); }
+    function selectItem(uid) { state.selectedUid = uid; state.equipFilter = "전체"; render(); }
 
     function openNoticeModal() { document.getElementById("noticeModal")?.classList.add("open"); }
     function acknowledgeNotice() {
