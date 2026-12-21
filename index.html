@@ -474,6 +474,27 @@
       archivedItems: []
     };
 
+    function openDocView(viewType, viewFileSeq, viewDidCf) {
+      const popupX = Math.max(0, Math.round((window.screen.width / 2) - 425));
+      window.open("", "VIEW_SYNAP", `width=850,height=800,top=10,left=${popupX},scrollbars=yes,resizable=yes`);
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = "https://opinion.lawmaking.go.kr/gcom/docView";
+      form.target = "VIEW_SYNAP";
+      form.style.display = "none";
+      const fields = { viewType, viewFileSeq, viewDidCf };
+      for (const [k, v] of Object.entries(fields)) {
+        const inp = document.createElement("input");
+        inp.type = "hidden";
+        inp.name = k;
+        inp.value = v;
+        form.appendChild(inp);
+      }
+      document.body.appendChild(form);
+      form.submit();
+      document.body.removeChild(form);
+    }
+
     function getTodayKstDate() {
       const now = new Date();
       const kstMs = now.getTime() + (now.getTimezoneOffset() + 540) * 60000;
@@ -547,10 +568,9 @@
       const title = item.title || "";
       const m = title.match(/\b(NF[PT]C)\s*(\d{3})([A-Z]?)\b/i);
       if (m) {
-        const typeRank = m[1].toUpperCase() === "NFTC" ? 0 : 1; // NFTC 먼저 -> NFPC 바로 뒤
+        const typeRank = m[1].toUpperCase() === "NFTC" ? 0 : 1;
         return { group: 0, num: Number(m[2]), suffix: (m[3] || "").toUpperCase(), typeRank, title };
       }
-      // 번호 없는 항목(운영규정 · 시행령 별표 · 기타 법령)은 맨 아래 배치
       if (item.category === "NFTC" || item.category === "NFPC") {
         return { group: 1, num: 9999, suffix: "", typeRank: item.category === "NFTC" ? 0 : 1, title };
       }
@@ -1133,6 +1153,12 @@
       const attachments = item.attachments || [];
       const compFile = attachments.find(a => a.isComparison);
 
+      const compBtnHtml = compFile
+        ? (compFile.docView
+          ? `<button type="button" class="btn-accent" onclick="openDocView('${escapeHtml(compFile.docView.viewType)}','${escapeHtml(compFile.docView.viewFileSeq)}','${escapeHtml(compFile.docView.viewDidCf)}')">신·구조문대비표 ↗</button>`
+          : `<a class="btn-accent" href="${escapeHtml(compFile.viewUrl || compFile.downloadUrl)}" target="_blank" rel="noopener noreferrer">신·구조문대비표 ↗</a>`)
+        : "";
+
       return `
         <article class="card">
           <div class="hero-top">
@@ -1142,7 +1168,7 @@
               <span class="badge ${statusLabel === "예고종료" ? "b-new" : "b-grace"}">${escapeHtml(statusLabel)}</span>
             </div>
             <div class="hero-actions">
-              ${compFile ? `<a class="btn-accent" href="${escapeHtml(compFile.viewUrl || compFile.downloadUrl)}" target="_blank" rel="noopener noreferrer">신·구조문대비표 ↗</a>` : ""}
+              ${compBtnHtml}
               <a class="btn-primary" href="${escapeHtml(item.sourceUrl || "https://opinion.lawmaking.go.kr")}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>
             </div>
           </div>
@@ -1194,7 +1220,9 @@
                     <span class="att-name">${escapeHtml(a.name)}</span>
                   </div>
                   <div class="att-btns">
-                    ${a.viewUrl ? `<a class="att-btn primary" href="${escapeHtml(a.viewUrl)}" target="_blank" rel="noopener noreferrer">바로보기 ↗</a>` : ""}
+                    ${a.docView
+                      ? `<button type="button" class="att-btn primary" onclick="openDocView('${escapeHtml(a.docView.viewType)}','${escapeHtml(a.docView.viewFileSeq)}','${escapeHtml(a.docView.viewDidCf)}')">바로보기 ↗</button>`
+                      : (a.viewUrl ? `<a class="att-btn primary" href="${escapeHtml(a.viewUrl)}" target="_blank" rel="noopener noreferrer">바로보기 ↗</a>` : "")}
                     <a class="att-btn" href="${escapeHtml(a.downloadUrl || item.sourceUrl)}" target="_blank" rel="noopener noreferrer">다운로드 ↓</a>
                   </div>
                 </div>
