@@ -170,7 +170,7 @@
     }
     .ext-btn:hover { background: #f8fafc; border-color: var(--border-strong); }
 
-    /* 3-Sheet Tabs (previous UI structure, matched to clean white style) */
+    /* 3-Sheet Tabs */
     .sheet-tabs-wrap {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
@@ -438,6 +438,12 @@
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 10px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
     }
     .hero-title {
       font-size: 22px;
@@ -872,6 +878,7 @@
           category: "NFPC",
           title: "자동화재탐지설비 및 시각경보장치의 화재안전성능기준 (NFPC 203)",
           annexTags: [],
+          annexLinks: [],
           promulgationDate: "2026.12.15",
           effectiveDate: "2027.03.15",
           applyType: "유예기간",
@@ -903,6 +910,7 @@
       category: "전체",
       quickAnnex: null,
       onlyRetroOrGrace: false,
+      excludeRetroOrGrace: false,
       onlyChangedDiffs: true,
       equipFilter: "전체",
       search: "",
@@ -925,6 +933,7 @@
 
     function stripRawTags(str) {
       return String(str || "")
+        .replace(/<img\b[^>]*>\s*<\/img>|<img\b[^>]*\/?>/gi, " [표·수식 이미지 — 상단 원문 보기에서 확인] ")
         .replace(/<br\s*\/?>/gi, "\n")
         .replace(/<\/?(?:p|div|span|font|b|strong|em|i|u|sup|sub)\b[^>]*>/gi, "");
     }
@@ -992,39 +1001,78 @@
     function computeWordDiff(oldText, newText) {
       const cleanOld = stripRawTags(oldText);
       const cleanNew = stripRawTags(newText);
-      const a = cleanOld.split(/(\s+)/);
-      const b = cleanNew.split(/(\s+)/);
-      if (a.length * b.length > 40000) {
-        return {
-          oldHtml: `<span class="del">${escapeHtml(cleanOld)}</span>`,
-          newHtml: `<span class="ins">${escapeHtml(cleanNew)}</span>`
-        };
+      const oldLines = cleanOld.split(/\n/);
+      const newLines = cleanNew.split(/\n/);
+
+      function diffLineWords(oLine, nLine) {
+        const a = oLine.split(/(\s+)/);
+        const b = nLine.split(/(\s+)/);
+        if (a.length * b.length > 25000) {
+          return {
+            o: `<span class="del">${escapeHtml(oLine)}</span>`,
+            n: `<span class="ins">${escapeHtml(nLine)}</span>`
+          };
+        }
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+        for (let i = m - 1; i >= 0; i--) {
+          for (let j = n - 1; j >= 0; j--) {
+            dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+        let i = 0, j = 0, o = "", nn = "";
+        while (i < m && j < n) {
+          if (a[i] === b[j]) {
+            const esc = escapeHtml(a[i]);
+            o += esc; nn += esc;
+            i++; j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            o += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]);
+            i++;
+          } else {
+            nn += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]);
+            j++;
+          }
+        }
+        while (i < m) { o += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]); i++; }
+        while (j < n) { nn += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]); j++; }
+        return { o, n: nn };
       }
-      const m = a.length, n = b.length;
+
+      const m = oldLines.length, n = newLines.length;
       const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
       for (let i = m - 1; i >= 0; i--) {
         for (let j = n - 1; j >= 0; j--) {
-          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          dp[i][j] = oldLines[i].trim() === newLines[j].trim()
+            ? dp[i + 1][j + 1] + 1
+            : Math.max(dp[i + 1][j], dp[i][j + 1]);
         }
       }
-      let i = 0, j = 0, oldHtml = "", newHtml = "";
+
+      let i = 0, j = 0;
+      const oldOut = [], newOut = [];
       while (i < m && j < n) {
-        if (a[i] === b[j]) {
-          const esc = escapeHtml(a[i]);
-          oldHtml += esc;
-          newHtml += esc;
+        if (oldLines[i].trim() === newLines[j].trim()) {
+          oldOut.push(escapeHtml(oldLines[i]));
+          newOut.push(escapeHtml(newLines[j]));
           i++; j++;
-        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-          oldHtml += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]);
+        } else if (dp[i + 1][j] >= dp[i][j + 1] && (i + 1 < m && oldLines[i + 1].trim() === newLines[j].trim())) {
+          oldOut.push(`<span class="del">${escapeHtml(oldLines[i])}</span>`);
           i++;
-        } else {
-          newHtml += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]);
+        } else if (dp[i][j + 1] > dp[i + 1][j] && (j + 1 < n && oldLines[i].trim() === newLines[j + 1].trim())) {
+          newOut.push(`<span class="ins">${escapeHtml(newLines[j])}</span>`);
           j++;
+        } else {
+          const d = diffLineWords(oldLines[i], newLines[j]);
+          oldOut.push(d.o);
+          newOut.push(d.n);
+          i++; j++;
         }
       }
-      while (i < m) { oldHtml += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]); i++; }
-      while (j < n) { newHtml += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]); j++; }
-      return { oldHtml, newHtml };
+      while (i < m) { oldOut.push(`<span class="del">${escapeHtml(oldLines[i])}</span>`); i++; }
+      while (j < n) { newOut.push(`<span class="ins">${escapeHtml(newLines[j])}</span>`); j++; }
+
+      return { oldHtml: oldOut.join("\n"), newHtml: newOut.join("\n") };
     }
 
     function splitReasonBullets(text) {
@@ -1066,6 +1114,7 @@
           if (!hasTag) return false;
         }
         if (state.onlyRetroOrGrace && !["소급적용", "유예기간"].includes(item.applyType)) return false;
+        if (state.excludeRetroOrGrace && ["소급적용", "유예기간"].includes(item.applyType)) return false;
         if (q) {
           const diffsTxt = (item.diffs || []).map(d => `${d.article || ""} ${d.old || ""} ${d.new || ""}`).join(" ");
           const hay = `${item.title || ""} ${item.category || ""} ${item.ministry || ""} ${item.reason || ""} ${item.summary || ""} ${item.addendum || ""} ${item.archivedAt || ""} ${diffsTxt}`.toLowerCase();
@@ -1140,6 +1189,7 @@
             <button type="button" class="quick-pill ${state.quickAnnex === "별표 2" ? "active" : ""}" onclick="toggleQuickAnnex('별표 2')">[별표 2]</button>
             <button type="button" class="quick-pill ${state.quickAnnex === "별표 4" ? "active" : ""}" onclick="toggleQuickAnnex('별표 4')">[별표 4]</button>
             <button type="button" class="quick-pill retro ${state.onlyRetroOrGrace ? "active" : ""}" onclick="toggleRetro()">소급·유예만</button>
+            <button type="button" class="quick-pill ${state.excludeRetroOrGrace ? "active" : ""}" onclick="toggleExcludeRetro()">소급·유예 제외</button>
           </div>
           <span class="filter-hint">공포·시행 확정된 법령 및 화재안전기준</span>
         `;
@@ -1164,6 +1214,7 @@
             }).join("")}
             <span class="quick-divider"></span>
             <button type="button" class="quick-pill retro ${state.onlyRetroOrGrace ? "active" : ""}" onclick="toggleRetro()">소급·유예만</button>
+            <button type="button" class="quick-pill ${state.excludeRetroOrGrace ? "active" : ""}" onclick="toggleExcludeRetro()">소급·유예 제외</button>
           </div>
           <span class="filter-hint">갱신·종료로 시트 1·2에서 내려간 이력 누적 보관</span>
         `;
@@ -1268,7 +1319,10 @@
               ${codeTag ? `<span class="badge b-code-pill">${escapeHtml(codeTag)}</span>` : ""}
               ${(item.annexTags || []).map(t => `<span class="badge b-annex-cat">${escapeHtml(t)}</span>`).join("")}
             </div>
-            <a class="btn-primary" href="${escapeHtml(item.sourceUrl || "https://www.law.go.kr")}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>
+            <div class="hero-actions">
+              ${(item.annexLinks || []).map(a => `<a class="ext-btn" href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.label)} 파일 ↗</a>`).join("")}
+              <a class="btn-primary" href="${escapeHtml(item.sourceUrl || "https://www.law.go.kr")}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>
+            </div>
           </div>
           ${archiveStripHtml}
           <h2 class="hero-title">${escapeHtml(item.title)}</h2>
@@ -1423,7 +1477,7 @@
           <div class="sec-head" style="margin-bottom:12px;">
             <div class="sec-title-line">
               <span class="accent-bar amber"></span>
-              <h3 class="sec-title">예고 안내</h3>
+              <h3 class="sec-title">예고 주요내용</h3>
             </div>
           </div>
           <div class="reason-box amber">
@@ -1468,13 +1522,25 @@
       state.category = "전체";
       state.quickAnnex = null;
       state.onlyRetroOrGrace = false;
+      state.excludeRetroOrGrace = false;
       state.equipFilter = "전체";
       state.selectedUid = null;
       render();
     }
     function setCategory(cat) { state.category = cat; state.quickAnnex = null; state.selectedUid = null; render(); }
     function toggleQuickAnnex(a) { state.quickAnnex = state.quickAnnex === a ? null : a; state.category = "전체"; state.selectedUid = null; render(); }
-    function toggleRetro() { state.onlyRetroOrGrace = !state.onlyRetroOrGrace; state.selectedUid = null; render(); }
+    function toggleRetro() {
+      state.onlyRetroOrGrace = !state.onlyRetroOrGrace;
+      if (state.onlyRetroOrGrace) state.excludeRetroOrGrace = false;
+      state.selectedUid = null;
+      render();
+    }
+    function toggleExcludeRetro() {
+      state.excludeRetroOrGrace = !state.excludeRetroOrGrace;
+      if (state.excludeRetroOrGrace) state.onlyRetroOrGrace = false;
+      state.selectedUid = null;
+      render();
+    }
     function toggleChangedOnly() { state.onlyChangedDiffs = !state.onlyChangedDiffs; render(); }
     function setEquipFilter(g) { state.equipFilter = g; render(); }
     function setSearch(v) { state.search = v; render(); }
