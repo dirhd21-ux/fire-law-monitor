@@ -439,24 +439,29 @@ def build_direct_diffs(
     new_sections: list[tuple[str, str, str]],
     max_items: int = MAX_DIRECT_DIFFS,
 ) -> list[dict]:
-    old_map: dict[str, tuple[str, str]] = {}
-    for key, header, body in old_sections:
-        if key in old_map:
-            old_map[key] = (old_map[key][0], f"{old_map[key][1]}\n{body}")
-        else:
-            old_map[key] = (header, body)
+    def merge_sections(sections: list[tuple[str, str, str]]) -> dict[str, tuple[str, str]]:
+        merged: dict[str, tuple[str, str]] = {}
+        for key, header, body in sections:
+            clean_body = (body or "").strip()
+            if key in merged:
+                prev_header, prev_body = merged[key]
+                if clean_body and clean_body not in prev_body:
+                    joined = f"{prev_body}\n{clean_body}".strip() if prev_body else clean_body
+                else:
+                    joined = prev_body
+                merged[key] = (prev_header or header, joined)
+            else:
+                merged[key] = (header, clean_body)
+        return merged
 
-    new_map: dict[str, tuple[str, str]] = {}
-    for key, header, body in new_sections:
-        if key in new_map:
-            new_map[key] = (new_map[key][0], f"{new_map[key][1]}\n{body}")
-        else:
-            new_map[key] = (header, body)
+    old_map = merge_sections(old_sections)
+    new_map = merge_sections(new_sections)
 
-    def clip_new_section(txt: str) -> str:
+    def clip_cell(txt: str) -> str:
         if len(txt) <= DIFF_MAX_CELL_CHARS:
             return txt
-        return txt[:DIFF_MAX_CELL_CHARS].rsplit("\n", 1)[0] + "\n... (이하 원문 참고)"
+        clipped = txt[:DIFF_MAX_CELL_CHARS].rsplit("\n", 1)[0].strip()
+        return (clipped or txt[:DIFF_MAX_CELL_CHARS]) + "\n... (이하 원문 참고)"
 
     diffs: list[dict] = []
     seen_keys: set[str] = set()
@@ -464,28 +469,30 @@ def build_direct_diffs(
     for key, (new_header, new_body) in new_map.items():
         seen_keys.add(key)
         if key not in old_map:
-            if is_noise_diff(new_body):
+            if not new_body or is_noise_diff(new_body):
                 continue
             diffs.append({
-                "article": new_header[:60] or key,
-                "equipGroup": classify_equip_group(new_header + " " + new_body),
+                "article": (new_header or key)[:60],
+                "equipGroup": classify_equip_group(f"{new_header} {new_body}"),
                 "old": "(신설)",
-                "new": clip_new_section(new_body),
+                "new": clip_cell(new_body),
             })
         else:
-            _, old_body = old_map[key]
+            old_header, old_body = old_map[key]
             if normalize_for_diff(old_body) == normalize_for_diff(new_body):
                 continue
             if is_noise_diff(old_body) and is_noise_diff(new_body):
                 continue
             old_snip, new_snip = extract_changed_neighborhood(old_body, new_body)
-            if not old_snip and not new_snip:
+            final_old = (old_snip or old_body or "").strip()
+            final_new = (new_snip or new_body or "").strip()
+            if not final_old and not final_new:
                 continue
             diffs.append({
-                "article": new_header[:60] or key,
-                "equipGroup": classify_equip_group(old_body + " " + new_body),
-                "old": old_snip or "(신설)",
-                "new": new_snip or "(삭제)",
+                "article": (new_header or old_header or key)[:60],
+                "equipGroup": classify_equip_group(f"{old_header} {old_body} {new_body}"),
+                "old": clip_cell(final_old) if final_old else "(신설)",
+                "new": clip_cell(final_new) if final_new else "(삭제)",
             })
         if len(diffs) >= max_items:
             return diffs
@@ -493,18 +500,19 @@ def build_direct_diffs(
     for key, (old_header, old_body) in old_map.items():
         if key in seen_keys:
             continue
-        if is_noise_diff(old_body):
+        if not old_body or is_noise_diff(old_body):
             continue
         diffs.append({
-            "article": old_header[:60] or key,
-            "equipGroup": classify_equip_group(old_header + " " + old_body),
-            "old": clip_new_section(old_body),
+            "article": (old_header or key)[:60],
+            "equipGroup": classify_equip_group(f"{old_header} {old_body}"),
+            "old": clip_cell(old_body),
             "new": "(삭제)",
         })
         if len(diffs) >= max_items:
             break
 
     return diffs
+
 
 
 def law_sort_key(it: ET.Element) -> tuple[str, str, int]:
