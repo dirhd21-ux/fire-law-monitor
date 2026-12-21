@@ -16,13 +16,13 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.8)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/1.9)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
 MAX_DIRECT_DIFFS = 30
 FILTER_VER = 4
-DETAIL_VER = 4
+DETAIL_VER = 5
 ADMPP_LOOKBACK_DAYS = 200
 
 _THREAD_LOCAL = threading.local()
@@ -502,7 +502,6 @@ def find_prev_law_mst(
     cur_key = law_sort_key(chosen)
     q_norm = norm_text(q)
 
-    # 1) 기본 검색 결과 안의 직전 개정본
     older = [
         it for it in same_name_items
         if (it.findtext("법령일련번호") or "").strip() != cur_mst
@@ -512,7 +511,6 @@ def find_prev_law_mst(
         prev = max(older, key=law_sort_key)
         return (prev.findtext("법령일련번호") or "").strip(), format_date(prev.findtext("시행일자", ""))
 
-    # 2) 연혁(nw=2 → nw=3 → nw=1) 순으로 직전 개정본 탐색
     for nw_val in ("2", "3", "1"):
         hist_root, _ = fetch_xml(
             BASE_SEARCH_URL,
@@ -540,7 +538,6 @@ def find_prev_law_mst(
             prev = max(hist_exact, key=law_sort_key)
             return (prev.findtext("법령일련번호") or "").strip(), format_date(prev.findtext("시행일자", ""))
 
-    # 3) 기존 data.json(확정/아카이브) fallback
     hist_local = []
     for item in existing_history:
         item_id = item.get("id", "")
@@ -571,7 +568,6 @@ def find_prev_admrul_from_history(
 ) -> tuple[str, str]:
     cur_norm = norm_text(cur_name)
 
-    # 1) 연혁(nw=2 → nw=3 → nw=1) 순으로 직전 발령본 탐색
     for nw_val in ("2", "3", "1"):
         hist_root, _ = fetch_xml(
             BASE_SEARCH_URL,
@@ -603,7 +599,6 @@ def find_prev_admrul_from_history(
             _, seq, prom = max(cands, key=lambda x: x[0])
             return seq, prom
 
-    # 2) 기존 data.json(확정/아카이브) fallback
     local = []
     for item in existing_history:
         item_id = item.get("id", "")
@@ -659,11 +654,24 @@ def fetch_law_detail(
     latest_addendum = pick_latest_addendum(body_root, prom_digits)
 
     annex_tags = []
+    annex_links = []
     for annex in body_root.findall(".//별표단위"):
         num_raw = (annex.findtext("별표번호") or "").strip()
         num_int = int(num_raw) if num_raw.isdigit() else -1
         if "소방시설 설치 및 관리에 관한 법률 시행령" in law_name and num_int in (2, 4):
-            annex_tags.append(f"별표 {num_int}")
+            label = f"별표 {num_int}"
+            annex_tags.append(label)
+            pdf_link = (annex.findtext("별표PDF파일링크") or "").strip()
+            hwp_link = (annex.findtext("별표HWP파일링크") or "").strip()
+            file_url = pdf_link or hwp_link
+            if file_url and not file_url.startswith("http"):
+                file_url = f"https://www.law.go.kr{file_url}"
+            if file_url:
+                annex_links.append({
+                    "label": label,
+                    "title": (annex.findtext("별표제목") or label).strip(),
+                    "url": file_url,
+                })
 
     diffs = []
     diff_source = "none"
@@ -716,12 +724,13 @@ def fetch_law_detail(
         else:
             log(f"[법령 직접비교 실패] {law_name} | 직전본 MST={prev_mst}: {p_status}")
 
-    log(f"[법령 상세 완료] {law_name} | 방식={diff_source} | diffs={len(diffs)}건 ({time.monotonic() - t0:.1f}s)")
+    log(f"[법령 상세 완료] {law_name} | 방식={diff_source} | diffs={len(diffs)}건 | 별표파일={len(annex_links)}건 ({time.monotonic() - t0:.1f}s)")
     return {
         "id": f"law-{mst}",
         "category": category,
         "title": law_name.strip(),
         "annexTags": annex_tags,
+        "annexLinks": annex_links,
         "promulgationDate": prom_date,
         "effectiveDate": eff_date,
         "applyType": detect_apply_type(latest_addendum),
@@ -1242,6 +1251,35 @@ def draft_sort_key(item: dict) -> tuple[str, int]:
     return (start_d, num)
 
 
+def fetch_notice_summary(url: str) -> str:
+    """국민참여입법센터 예고 상세 페이지에서 '2. 주요내용' 또는 '1. 개정이유' 추출"""
+    if not url or "opinion.lawmaking.go.kr/gcom/" not in url:
+        return ""
+    try:
+        res = http_get(url, timeout=(6, 12), retries=0)
+        soup = BeautifulSoup(res.text, "html.parser")
+        for tag in soup.select("script, style, nav, header, footer"):
+            tag.decompose()
+        text = soup.get_text("\n", strip=True)
+        m = re.search(
+            r"2\.\s*주요\s*내용\s*(.*?)(?=\n\s*3\.\s*의견\s*제출|\n\s*3\.\s*그\s*밖의|\Z)",
+            text,
+            flags=re.DOTALL,
+        )
+        if not m:
+            m = re.search(
+                r"1\.\s*(?:개정|제정)\s*이유\s*(.*?)(?=\n\s*2\.\s*주요\s*내용|\Z)",
+                text,
+                flags=re.DOTALL,
+            )
+        if not m:
+            return ""
+        body = clean_text(m.group(1))
+        return body[:1000] if body else ""
+    except Exception:
+        return ""
+
+
 def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
     """시트 2: 국민참여입법센터 입법예고(ogLmPp) + 행정예고(admpp) 수집"""
     t_all = time.monotonic()
@@ -1407,8 +1445,20 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
         log(f"[입법센터 행정예고 수집 실패] {e}")
 
     notices.sort(key=draft_sort_key, reverse=True)
-    log(f"[입법센터 전체 완료] {len(notices)}건 ({time.monotonic() - t_all:.1f}s)")
-    return notices[:150], ok_types
+    target_notices = notices[:150]
+    if target_notices:
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            fut_map = {ex.submit(fetch_notice_summary, it["sourceUrl"]): it for it in target_notices}
+            filled = 0
+            for fut in as_completed(fut_map):
+                summary_txt = fut.result()
+                if summary_txt:
+                    fut_map[fut]["summary"] = summary_txt
+                    filled += 1
+        log(f"[입법센터 주요내용 추출] {filled}/{len(target_notices)}건 완료")
+
+    log(f"[입법센터 전체 완료] {len(target_notices)}건 ({time.monotonic() - t_all:.1f}s)")
+    return target_notices, ok_types
 
 
 def is_keepable_draft(item: dict) -> bool:
@@ -1530,7 +1580,7 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v1.8 시작")
+    log("fetch_laws.py v1.9 시작")
     existing = load_existing_data()
 
     new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
