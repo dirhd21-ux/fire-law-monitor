@@ -592,7 +592,20 @@
 
     function highlightAddendum(text) {
       const keywords = /(소급적용|소급|유예기간|유예|경과조치|기존 특정소방대상물|건축허가|착공신고|\d+년 이내|\d+개월 이내)/g;
-      return escapeHtml(stripRawTags(text)).replace(keywords, '<span class="hl-kw">$1</span>');
+      const lines = stripRawTags(text).split(/\n/);
+      let lastEffIdx = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (/시행일|부터\s*시행한다|날부터\s*시행한다/.test(lines[i])) {
+          lastEffIdx = i;
+        }
+      }
+      return lines.map((line, idx) => {
+        const escaped = escapeHtml(line);
+        if (idx === lastEffIdx) {
+          return `<span class="hl-kw">${escaped}</span>`;
+        }
+        return escaped.replace(keywords, '<span class="hl-kw">$1</span>');
+      }).join("\n");
     }
 
     function getSheetItems() {
