@@ -460,7 +460,7 @@
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
     const DIFF_CONTEXT_LINES = 2;
     const DIFF_MIN_COLLAPSE_LINES = 3;
-    const CLAUSE_SIM_THRESHOLD = 0.85;
+    const CLAUSE_SIM_THRESHOLD = 0.78;
 
     const FALLBACK_DATA = {
       updatedAt: "미리보기 · 샘플 데이터",
@@ -639,6 +639,11 @@
         .filter(Boolean);
     }
 
+    function extractClauseMarker(line) {
+      const m = String(line || "").trim().match(/^(?:제\s*\d+\s*조(?:\s*의\s*\d+)?(?:\([^)]*\))?\s*)?([①-⑳])/);
+      return m ? m[1] : "";
+    }
+
     function normalizeClauseForSim(line) {
       return String(line || "")
         .replace(/<[^>]+>/g, "")
@@ -663,58 +668,67 @@
       return /^(?:[1-9]\d?\.|[가-힣]\.)\s*/.test(trimmed) && normalizeClauseForSim(trimmed).length < 8;
     }
 
-    function isClauseEquivalent(line, counterpartLines) {
-      if (isShortSubClause(line)) return false;
+    function findBestClauseMatch(line, counterpartLines) {
+      if (isShortSubClause(line)) return null;
       const norm = normalizeClauseForSim(line);
-      if (norm.length < 8) return false;
-      return counterpartLines.some(other => {
+      if (norm.length < 8) return null;
+      const marker = extractClauseMarker(line);
+
+      let best = null;
+      for (const other of counterpartLines) {
         const oNorm = normalizeClauseForSim(other);
-        if (!oNorm) return false;
-        if (oNorm === norm) return true;
+        if (!oNorm) continue;
+        if (oNorm === norm) return { line: other, score: 1 };
         const lenRatio = Math.min(norm.length, oNorm.length) / Math.max(norm.length, oNorm.length);
-        if (lenRatio < 0.72) return false;
-        return calcCharSimilarity(norm, oNorm) >= CLAUSE_SIM_THRESHOLD;
-      });
+        if (lenRatio < 0.65) continue;
+        const score = calcCharSimilarity(norm, oNorm);
+        const sameMarker = marker && extractClauseMarker(other) === marker;
+        const threshold = sameMarker ? 0.68 : CLAUSE_SIM_THRESHOLD;
+        if (score >= threshold && (!best || score > best.score)) {
+          best = { line: other, score };
+        }
+      }
+      return best;
+    }
+
+    function diffLineWords(oLine, nLine) {
+      const a = oLine.split(/(\s+)/);
+      const b = nLine.split(/(\s+)/);
+      if (a.length * b.length > 25000) {
+        return {
+          o: `<span class="del">${escapeHtml(oLine)}</span>`,
+          n: `<span class="ins">${escapeHtml(nLine)}</span>`
+        };
+      }
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+      for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      let i = 0, j = 0, o = "", nn = "";
+      while (i < m && j < n) {
+        if (a[i] === b[j]) {
+          const esc = escapeHtml(a[i]);
+          o += esc; nn += esc;
+          i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          o += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]);
+          i++;
+        } else {
+          nn += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]);
+          j++;
+        }
+      }
+      while (i < m) { o += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]); i++; }
+      while (j < n) { nn += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]); j++; }
+      return { o, n: nn };
     }
 
     function computeAlignedDiffRows(oldText, newText) {
       const oldLines = splitClauseLines(oldText);
       const newLines = splitClauseLines(newText);
-
-      function diffLineWords(oLine, nLine) {
-        const a = oLine.split(/(\s+)/);
-        const b = nLine.split(/(\s+)/);
-        if (a.length * b.length > 25000) {
-          return {
-            o: `<span class="del">${escapeHtml(oLine)}</span>`,
-            n: `<span class="ins">${escapeHtml(nLine)}</span>`
-          };
-        }
-        const m = a.length, n = b.length;
-        const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
-        for (let i = m - 1; i >= 0; i--) {
-          for (let j = n - 1; j >= 0; j--) {
-            dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-          }
-        }
-        let i = 0, j = 0, o = "", nn = "";
-        while (i < m && j < n) {
-          if (a[i] === b[j]) {
-            const esc = escapeHtml(a[i]);
-            o += esc; nn += esc;
-            i++; j++;
-          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-            o += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]);
-            i++;
-          } else {
-            nn += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]);
-            j++;
-          }
-        }
-        while (i < m) { o += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]); i++; }
-        while (j < n) { nn += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]); j++; }
-        return { o, n: nn };
-      }
 
       const m = oldLines.length, n = newLines.length;
       const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
@@ -726,58 +740,66 @@
         }
       }
 
-      let i = 0, j = 0;
+      const matchedNewIdx = new Set();
+      const matchedOldIdx = new Set();
       const rows = [];
+      let i = 0, j = 0;
+
       while (i < m && j < n) {
         if (oldLines[i].trim() === newLines[j].trim()) {
+          matchedOldIdx.add(i);
+          matchedNewIdx.add(j);
           rows.push({ type: "same", oldHtml: escapeHtml(oldLines[i]), newHtml: escapeHtml(newLines[j]) });
           i++; j++;
-        } else if (dp[i + 1][j] >= dp[i][j + 1] && (i + 1 < m && oldLines[i + 1].trim() === newLines[j].trim())) {
-          const sameClause = isClauseEquivalent(oldLines[i], newLines);
-          rows.push({
-            type: sameClause ? "same" : "changed",
-            oldHtml: sameClause ? `<span class="muted-line">${escapeHtml(oldLines[i])}</span>` : `<span class="del">${escapeHtml(oldLines[i])}</span>`,
-            newHtml: ""
-          });
-          i++;
-        } else if (dp[i][j + 1] > dp[i + 1][j] && (j + 1 < n && oldLines[i].trim() === newLines[j + 1].trim())) {
-          const sameClause = isClauseEquivalent(newLines[j], oldLines);
-          rows.push({
-            type: sameClause ? "same" : "changed",
-            oldHtml: "",
-            newHtml: sameClause ? `<span class="muted-line">${escapeHtml(newLines[j])}</span>` : `<span class="ins">${escapeHtml(newLines[j])}</span>`
-          });
-          j++;
-        } else {
-          const sameClause = isClauseEquivalent(oldLines[i], [newLines[j]]) || (isClauseEquivalent(oldLines[i], newLines) && isClauseEquivalent(newLines[j], oldLines));
-          if (sameClause) {
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          const match = findBestClauseMatch(oldLines[i], newLines);
+          if (match) {
+            matchedOldIdx.add(i);
+            const nIdx = newLines.indexOf(match.line);
+            if (nIdx !== -1) matchedNewIdx.add(nIdx);
             rows.push({
               type: "same",
               oldHtml: `<span class="muted-line">${escapeHtml(oldLines[i])}</span>`,
+              newHtml: ""
+            });
+          } else {
+            rows.push({ type: "changed", oldHtml: `<span class="del">${escapeHtml(oldLines[i])}</span>`, newHtml: "" });
+          }
+          i++;
+        } else {
+          const match = findBestClauseMatch(newLines[j], oldLines);
+          if (match) {
+            matchedNewIdx.add(j);
+            const oIdx = oldLines.indexOf(match.line);
+            if (oIdx !== -1) matchedOldIdx.add(oIdx);
+            rows.push({
+              type: "same",
+              oldHtml: "",
               newHtml: `<span class="muted-line">${escapeHtml(newLines[j])}</span>`
             });
           } else {
-            const d = diffLineWords(oldLines[i], newLines[j]);
-            rows.push({ type: "changed", oldHtml: d.o, newHtml: d.n });
+            rows.push({ type: "changed", oldHtml: "", newHtml: `<span class="ins">${escapeHtml(newLines[j])}</span>` });
           }
-          i++; j++;
+          j++;
         }
       }
+
       while (i < m) {
-        const sameClause = isClauseEquivalent(oldLines[i], newLines);
+        const match = findBestClauseMatch(oldLines[i], newLines);
         rows.push({
-          type: sameClause ? "same" : "changed",
-          oldHtml: sameClause ? `<span class="muted-line">${escapeHtml(oldLines[i])}</span>` : `<span class="del">${escapeHtml(oldLines[i])}</span>`,
+          type: match ? "same" : "changed",
+          oldHtml: match ? `<span class="muted-line">${escapeHtml(oldLines[i])}</span>` : `<span class="del">${escapeHtml(oldLines[i])}</span>`,
           newHtml: ""
         });
         i++;
       }
+
       while (j < n) {
-        const sameClause = isClauseEquivalent(newLines[j], oldLines);
+        const match = findBestClauseMatch(newLines[j], oldLines);
         rows.push({
-          type: sameClause ? "same" : "changed",
+          type: match ? "same" : "changed",
           oldHtml: "",
-          newHtml: sameClause ? `<span class="muted-line">${escapeHtml(newLines[j])}</span>` : `<span class="ins">${escapeHtml(newLines[j])}</span>`
+          newHtml: match ? `<span class="muted-line">${escapeHtml(newLines[j])}</span>` : `<span class="ins">${escapeHtml(newLines[j])}</span>`
         });
         j++;
       }
