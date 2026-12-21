@@ -629,11 +629,21 @@
       return { label: "개정됨", cls: "" };
     }
 
+    function splitClauseLines(text) {
+      const cleaned = stripRawTags(text);
+      return cleaned
+        .replace(/([^\n])\s*(?=[①-⑳])/g, "$1\n")
+        .replace(/([^\n])\s+(?=(?:[1-9]\d?\.|[가-힣]\.))/g, "$1\n")
+        .split(/\n+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
     function normalizeClauseForSim(line) {
       return String(line || "")
         .replace(/<[^>]+>/g, "")
         .replace(/<개정[^>]*>/g, "")
-        .replace(/^(?:[①-⑳]|\d+\.|\d+\)|\([가-힣\d]+\)|[가-힣]\.)\s*/g, "")
+        .replace(/^(?:제\s*\d+\s*조(?:\s*의\s*\d+)?(?:\([^)]*\))?\s*)?(?:[①-⑳]|\d+\.|\d+\)|\([가-힣\d]+\)|[가-힣]\.)\s*/g, "")
         .replace(/\s+/g, "")
         .toLowerCase();
     }
@@ -648,7 +658,13 @@
       return (2 * inter) / (setA.size + setB.size);
     }
 
+    function isShortSubClause(line) {
+      const trimmed = String(line || "").trim();
+      return /^(?:[1-9]\d?\.|[가-힣]\.)\s*/.test(trimmed) && normalizeClauseForSim(trimmed).length < 8;
+    }
+
     function isClauseEquivalent(line, counterpartLines) {
+      if (isShortSubClause(line)) return false;
       const norm = normalizeClauseForSim(line);
       if (norm.length < 8) return false;
       return counterpartLines.some(other => {
@@ -662,10 +678,8 @@
     }
 
     function computeAlignedDiffRows(oldText, newText) {
-      const cleanOld = stripRawTags(oldText);
-      const cleanNew = stripRawTags(newText);
-      const oldLines = cleanOld.split(/\n/);
-      const newLines = cleanNew.split(/\n/);
+      const oldLines = splitClauseLines(oldText);
+      const newLines = splitClauseLines(newText);
 
       function diffLineWords(oLine, nLine) {
         const a = oLine.split(/(\s+)/);
