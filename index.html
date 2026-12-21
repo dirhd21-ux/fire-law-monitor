@@ -340,7 +340,7 @@
     .diff-collapse-btn.expanded { color: var(--text-sub); background: #eef2f6; }
     .diff-collapse-btn.expanded:hover { background: #e2e8f0; color: var(--text); }
     .muted-line { color: #64748b; }
-    .empty-cell-note { display: inline-block; font-size: 12px; color: #94a3b8; font-style: italic; margin: 2px 0; }
+    .empty-cell-note { display: inline-block; font-size: 12px; color: #64748b; font-style: italic; margin: 2px 0; }
     .del { color: var(--red); text-decoration: line-through; background: #fee2e2; padding: 0 2px; border-radius: 3px; }
     .ins { color: var(--red); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; background: #fef2f2; padding: 0 2px; border-radius: 3px; }
 
@@ -621,6 +621,15 @@
       return noiseRe.test(o) && noiseRe.test(n);
     }
 
+    function isTruncatedTailDiff(d) {
+      const art = stripRawTags(d.article || "").trim();
+      const o = stripRawTags(d.old || "").trim();
+      const n = stripRawTags(d.new || "").trim();
+      const after11_2 = /제\s*11\s*조\s*의\s*(?:[3-9]|\d{2,})/.test(art);
+      const looksBroken = (!o || o.length < 6) && (!n || n.length < 6);
+      return after11_2 || looksBroken;
+    }
+
     function getDiffStatusLabel(d) {
       const o = stripRawTags(d.old).trim();
       const n = stripRawTags(d.new).trim();
@@ -632,17 +641,40 @@
 
     function splitClauseLines(text) {
       const cleaned = stripRawTags(text);
-      return cleaned
+      const tokens = [];
+      const protectedText = cleaned.replace(/<(?:신설|개정)[^>]*>|20\d{2}\.\s*\d{1,2}\.\s*\d{1,2}\./g, m => {
+        const key = `__PROT_${tokens.length}__`;
+        tokens.push(m);
+        return key;
+      });
+      const split = protectedText
         .replace(/([^\n])\s*(?=[①-⑳])/g, "$1\n")
         .replace(/([^\n])\s+(?=(?:[1-9]\d?\.|[가-힣]\.))/g, "$1\n")
         .split(/\n+/)
-        .map(s => s.trim())
+        .map(s => s.replace(/__PROT_(\d+)__/g, (_, i) => tokens[Number(i)]).trim())
         .filter(Boolean);
+      return split;
     }
 
     function extractClauseMarker(line) {
       const m = String(line || "").trim().match(/^(?:제\s*\d+\s*조(?:\s*의\s*\d+)?(?:\([^)]*\))?\s*)?([①-⑳]|[1-9]\d?\.)/);
       return m ? m[1] : "";
+    }
+
+    function extractNumericTokens(line) {
+      const matches = String(line || "").match(/20\d{2}|\d+(?:\.\d+)?/g) || [];
+      return matches.filter(t => Number(t) >= 1900 || t.includes(".") || Number(t) >= 10);
+    }
+
+    function hasConflictingNumbers(a, b) {
+      const numsA = extractNumericTokens(a);
+      const numsB = extractNumericTokens(b);
+      if (!numsA.length || !numsB.length) return false;
+      const setA = new Set(numsA);
+      const setB = new Set(numsB);
+      const onlyA = [...setA].filter(x => !setB.has(x));
+      const onlyB = [...setB].filter(x => !setA.has(x));
+      return onlyA.length > 0 && onlyB.length > 0;
     }
 
     function normalizeClauseForSim(line) {
@@ -677,6 +709,7 @@
 
       let best = null;
       for (const other of counterpartLines) {
+        if (hasConflictingNumbers(line, other)) continue;
         const oNorm = normalizeClauseForSim(other);
         if (!oNorm) continue;
         if (oNorm === norm) return { line: other, score: 1 };
@@ -843,29 +876,24 @@
 
       const oldParts = [];
       const newParts = [];
-      let pendingOldNote = false;
-      let pendingNewNote = false;
+      let addedNewNote = false;
+      const hasAnyNewLine = rawRows.some(r => !r.oldHtml && r.newHtml);
 
       for (const r of rawRows) {
         const oEmpty = !r.oldHtml;
         const nEmpty = !r.newHtml;
 
         if (oEmpty && !nEmpty) {
-          if (!pendingOldNote) {
+          if (hasAnyNewLine && !addedNewNote) {
             oldParts.push(`<span class="empty-cell-note">신설 항목 (현행 없음)</span>`);
-            pendingOldNote = true;
+            addedNewNote = true;
           }
           newParts.push(r.newHtml);
-          pendingNewNote = false;
         } else if (!oEmpty && nEmpty) {
           oldParts.push(r.oldHtml);
-          pendingOldNote = false;
-          pendingNewNote = true;
         } else {
           oldParts.push(r.oldHtml);
           newParts.push(r.newHtml);
-          pendingOldNote = false;
-          pendingNewNote = false;
         }
       }
 
@@ -1147,7 +1175,7 @@
       const enf = getEnforcementInfo(item);
       const normApply = normalizeApplyType(item.applyType);
       const codeTag = extractCodeTag(item);
-      const diffs = item.diffs || [];
+      const diffs = (item.diffs || []).filter(d => !isTruncatedTailDiff(d));
       const changedDiffs = diffs.filter(d => !isNoiseOrSameDiff(d));
       const equipGroups = ["전체", ...new Set(diffs.map(d => d.equipGroup).filter(Boolean))];
       let visibleDiffs = state.onlyChangedDiffs ? changedDiffs : diffs;
