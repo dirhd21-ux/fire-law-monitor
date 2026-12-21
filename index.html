@@ -339,6 +339,7 @@
     .diff-collapse-btn:hover { background: #e2e8f0; }
     .diff-collapse-btn.expanded { color: var(--text-sub); background: #eef2f6; }
     .diff-collapse-btn.expanded:hover { background: #e2e8f0; color: var(--text); }
+    .muted-line { color: #64748b; }
     .del { color: var(--red); text-decoration: line-through; background: #fee2e2; padding: 0 2px; border-radius: 3px; }
     .ins { color: var(--red); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; background: #fef2f2; padding: 0 2px; border-radius: 3px; }
 
@@ -459,6 +460,7 @@
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
     const DIFF_CONTEXT_LINES = 2;
     const DIFF_MIN_COLLAPSE_LINES = 3;
+    const CLAUSE_SIM_THRESHOLD = 0.85;
 
     const FALLBACK_DATA = {
       updatedAt: "미리보기 · 샘플 데이터",
@@ -473,7 +475,7 @@
       category: "전체",
       quickAnnex: null,
       statusFilter: null,
-      sortMode: "date", // 'date' (최신순 기본) | 'code' (NFTC->NFPC 번호순, 번호 없는 항목 맨 아래)
+      sortMode: "date",
       onlyChangedDiffs: true,
       expandedDiffBlocks: new Set(),
       equipFilter: "전체",
@@ -627,6 +629,38 @@
       return { label: "개정됨", cls: "" };
     }
 
+    function normalizeClauseForSim(line) {
+      return String(line || "")
+        .replace(/<[^>]+>/g, "")
+        .replace(/<개정[^>]*>/g, "")
+        .replace(/^(?:[①-⑳]|\d+\.|\d+\)|\([가-힣\d]+\)|[가-힣]\.)\s*/g, "")
+        .replace(/\s+/g, "")
+        .toLowerCase();
+    }
+
+    function calcCharSimilarity(a, b) {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      const setA = new Set(a.split(""));
+      const setB = new Set(b.split(""));
+      let inter = 0;
+      setA.forEach(ch => { if (setB.has(ch)) inter++; });
+      return (2 * inter) / (setA.size + setB.size);
+    }
+
+    function isClauseEquivalent(line, counterpartLines) {
+      const norm = normalizeClauseForSim(line);
+      if (norm.length < 8) return false;
+      return counterpartLines.some(other => {
+        const oNorm = normalizeClauseForSim(other);
+        if (!oNorm) return false;
+        if (oNorm === norm) return true;
+        const lenRatio = Math.min(norm.length, oNorm.length) / Math.max(norm.length, oNorm.length);
+        if (lenRatio < 0.72) return false;
+        return calcCharSimilarity(norm, oNorm) >= CLAUSE_SIM_THRESHOLD;
+      });
+    }
+
     function computeAlignedDiffRows(oldText, newText) {
       const cleanOld = stripRawTags(oldText);
       const cleanNew = stripRawTags(newText);
@@ -685,19 +719,54 @@
           rows.push({ type: "same", oldHtml: escapeHtml(oldLines[i]), newHtml: escapeHtml(newLines[j]) });
           i++; j++;
         } else if (dp[i + 1][j] >= dp[i][j + 1] && (i + 1 < m && oldLines[i + 1].trim() === newLines[j].trim())) {
-          rows.push({ type: "changed", oldHtml: `<span class="del">${escapeHtml(oldLines[i])}</span>`, newHtml: "" });
+          const sameClause = isClauseEquivalent(oldLines[i], newLines);
+          rows.push({
+            type: sameClause ? "same" : "changed",
+            oldHtml: sameClause ? `<span class="muted-line">${escapeHtml(oldLines[i])}</span>` : `<span class="del">${escapeHtml(oldLines[i])}</span>`,
+            newHtml: ""
+          });
           i++;
         } else if (dp[i][j + 1] > dp[i + 1][j] && (j + 1 < n && oldLines[i].trim() === newLines[j + 1].trim())) {
-          rows.push({ type: "changed", oldHtml: "", newHtml: `<span class="ins">${escapeHtml(newLines[j])}</span>` });
+          const sameClause = isClauseEquivalent(newLines[j], oldLines);
+          rows.push({
+            type: sameClause ? "same" : "changed",
+            oldHtml: "",
+            newHtml: sameClause ? `<span class="muted-line">${escapeHtml(newLines[j])}</span>` : `<span class="ins">${escapeHtml(newLines[j])}</span>`
+          });
           j++;
         } else {
-          const d = diffLineWords(oldLines[i], newLines[j]);
-          rows.push({ type: "changed", oldHtml: d.o, newHtml: d.n });
+          const sameClause = isClauseEquivalent(oldLines[i], [newLines[j]]) || (isClauseEquivalent(oldLines[i], newLines) && isClauseEquivalent(newLines[j], oldLines));
+          if (sameClause) {
+            rows.push({
+              type: "same",
+              oldHtml: `<span class="muted-line">${escapeHtml(oldLines[i])}</span>`,
+              newHtml: `<span class="muted-line">${escapeHtml(newLines[j])}</span>`
+            });
+          } else {
+            const d = diffLineWords(oldLines[i], newLines[j]);
+            rows.push({ type: "changed", oldHtml: d.o, newHtml: d.n });
+          }
           i++; j++;
         }
       }
-      while (i < m) { rows.push({ type: "changed", oldHtml: `<span class="del">${escapeHtml(oldLines[i])}</span>`, newHtml: "" }); i++; }
-      while (j < n) { rows.push({ type: "changed", oldHtml: "", newHtml: `<span class="ins">${escapeHtml(newLines[j])}</span>` }); j++; }
+      while (i < m) {
+        const sameClause = isClauseEquivalent(oldLines[i], newLines);
+        rows.push({
+          type: sameClause ? "same" : "changed",
+          oldHtml: sameClause ? `<span class="muted-line">${escapeHtml(oldLines[i])}</span>` : `<span class="del">${escapeHtml(oldLines[i])}</span>`,
+          newHtml: ""
+        });
+        i++;
+      }
+      while (j < n) {
+        const sameClause = isClauseEquivalent(newLines[j], oldLines);
+        rows.push({
+          type: sameClause ? "same" : "changed",
+          oldHtml: "",
+          newHtml: sameClause ? `<span class="muted-line">${escapeHtml(newLines[j])}</span>` : `<span class="ins">${escapeHtml(newLines[j])}</span>`
+        });
+        j++;
+      }
 
       return rows;
     }
