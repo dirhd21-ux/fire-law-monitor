@@ -1,3 +1,4 @@
+import difflib
 import hashlib
 import json
 import os
@@ -16,13 +17,15 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.4)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.5)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
 MAX_DIRECT_DIFFS = 30
 FILTER_VER = 4
-DETAIL_VER = 9  # 기존 NFPC/NFTC 캐시 재사용 유지
+DETAIL_VER = 10  # 2000자 절단 캐시 갱신용 (변경 주변 추출 반영)
+DIFF_CONTEXT_LINES = 2
+DIFF_MAX_CELL_CHARS = 3500
 ADMPP_LOOKBACK_DAYS = 200
 
 _THREAD_LOCAL = threading.local()
@@ -36,70 +39,19 @@ _HISTORY_TAG_RE = re.compile(
 )
 
 FIRE_KEYWORDS = (
-    # 기관·공통
-    "소방",
-    "화재",
-    "위험물",
-    "다중이용업소",
-    "화재안전성능기준",
-    "화재안전기술기준",
-    "NFPC",
-    "NFTC",
-    "119구조",
-    "119구급",
-    "119긴급",
-    # 소화설비
-    "소화설비",
-    "소화기구",
-    "간이소화용구",
-    "소화약제",
-    "자동소화장치",
-    "옥내소화전",
-    "옥외소화전",
-    "스프링클러",
-    "물분무",
-    "미분무",
-    "포소화",
-    "이산화탄소소화",
-    "할론소화",
-    "할로겐화물",
-    "불활성기체",
-    "청정소화",
-    "분말소화",
-    "고체에어로졸",
-    # 경보설비
-    "경보설비",
-    "비상경보",
-    "단독경보형",
-    "자동화재탐지",
-    "시각경보",
-    "비상방송",
-    "자동화재속보",
-    "누전경보",
-    "가스누설경보",
-    # 피난구조설비
-    "피난기구",
-    "피난구조",
-    "인명구조기구",
-    "완강기",
-    "유도등",
-    "유도표지",
-    "피난유도선",
-    "비상조명등",
-    # 소화용수·소화활동설비
-    "소화용수",
-    "제연설비",
-    "제연경계",
-    "배연설비",
-    "연결송수관",
-    "연결살수",
-    "비상콘센트",
-    "무선통신보조",
-    # 방염·방화구획
-    "방염",
-    "방화문",
-    "방화셔터",
-    "방화구획",
+    "소방", "화재", "위험물", "다중이용업소", "화재안전성능기준", "화재안전기술기준",
+    "NFPC", "NFTC", "119구조", "119구급", "119긴급",
+    "소화설비", "소화기구", "간이소화용구", "소화약제", "자동소화장치",
+    "옥내소화전", "옥외소화전", "스프링클러", "물분무", "미분무", "포소화",
+    "이산화탄소소화", "할론소화", "할로겐화물", "불활성기체", "청정소화",
+    "분말소화", "고체에어로졸",
+    "경보설비", "비상경보", "단독경보형", "자동화재탐지", "시각경보",
+    "비상방송", "자동화재속보", "누전경보", "가스누설경보",
+    "피난기구", "피난구조", "인명구조기구", "완강기", "유도등", "유도표지",
+    "피난유도선", "비상조명등",
+    "소화용수", "제연설비", "제연경계", "배연설비", "연결송수관", "연결살수",
+    "비상콘센트", "무선통신보조",
+    "방염", "방화문", "방화셔터", "방화구획",
 )
 
 MINISTRY_HINTS = (
@@ -181,13 +133,16 @@ def clean_text(text: str) -> str:
 
 
 def normalize_for_diff(text: str) -> str:
-    """<개정 ...>, <신설 ...>, <삭제 ...> 이력 태그와 공백 차이를 무시하고 본문만 비교"""
     stripped = _HISTORY_TAG_RE.sub("", clean_text(text))
     return re.sub(r"\s+", "", stripped).strip()
 
 
+def normalize_line_for_match(line: str) -> str:
+    stripped = _HISTORY_TAG_RE.sub("", clean_text(line))
+    return re.sub(r"\s+", "", stripped).strip()
+
+
 def extract_latest_addendum_block(text: str) -> str:
-    """여러 부칙이 누적된 텍스트에서 가장 마지막(최신) 부칙 블록만 추출"""
     if not text:
         return ""
     parts = [p.strip() for p in re.split(r"(?m)(?=^\s*부칙\b)", text) if p.strip()]
@@ -195,7 +150,6 @@ def extract_latest_addendum_block(text: str) -> str:
 
 
 def detect_apply_type(latest_addendum_text: str) -> str:
-    """최신 부칙 기준으로 소급적용 / 유예기간 / 즉시적용 판별 (기본 건축허가 경과조치 제외)"""
     if not latest_addendum_text:
         return "즉시적용"
     if any(
@@ -408,14 +362,13 @@ def extract_admrul_sections(body_root: ET.Element) -> list[tuple[str, str, str]]
 
     if not sections and raw_lines:
         joined = "\n".join(raw_lines)
-        if len(joined) <= 6000:
+        if len(joined) <= 8000:
             sections.append(("본문", "행정규칙 본문", joined))
 
     return sections
 
 
 def extract_admrul_addendum_fallback(body_root: ET.Element) -> str:
-    """NFTC 등 별도 <부칙내용> 태그가 없는 행정규칙에서 본문 부칙 또는 1.3 시행일·경과조치 추출"""
     all_lines: list[str] = []
     for el in body_root.findall(".//조문내용"):
         txt = get_full_text(el)
@@ -437,6 +390,50 @@ def extract_admrul_addendum_fallback(body_root: ET.Element) -> str:
     return ""
 
 
+def extract_changed_neighborhood(old_body: str, new_body: str, context: int = DIFF_CONTEXT_LINES) -> tuple[str, str]:
+    """조문 전체를 자르지 않고, 구·신 라인 비교에서 변경된 구간과 주변 문맥만 추출."""
+    old_lines = [ln.strip() for ln in clean_text(old_body).splitlines() if ln.strip()]
+    new_lines = [ln.strip() for ln in clean_text(new_body).splitlines() if ln.strip()]
+
+    old_norm = [normalize_line_for_match(ln) for ln in old_lines]
+    new_norm = [normalize_line_for_match(ln) for ln in new_lines]
+
+    matcher = difflib.SequenceMatcher(None, old_norm, new_norm, autojunk=False)
+    old_keep: set[int] = set()
+    new_keep: set[int] = set()
+    has_change = False
+
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        has_change = True
+        for k in range(max(0, i1 - context), min(len(old_lines), i2 + context)):
+            old_keep.add(k)
+        for k in range(max(0, j1 - context), min(len(new_lines), j2 + context)):
+            new_keep.add(k)
+
+    if not has_change:
+        return "", ""
+
+    def collect(lines: list[str], keep: set[int]) -> str:
+        if not keep:
+            return ""
+        sorted_idx = sorted(keep)
+        chunks: list[str] = []
+        prev_i = -1
+        for i in sorted_idx:
+            if prev_i != -1 and i > prev_i + 1:
+                chunks.append("...")
+            chunks.append(lines[i])
+            prev_i = i
+        out = "\n".join(chunks)
+        if len(out) > DIFF_MAX_CELL_CHARS:
+            out = out[:DIFF_MAX_CELL_CHARS].rsplit("\n", 1)[0] + "\n... (이하 원문 참고)"
+        return out
+
+    return collect(old_lines, old_keep), collect(new_lines, new_keep)
+
+
 def build_direct_diffs(
     old_sections: list[tuple[str, str, str]],
     new_sections: list[tuple[str, str, str]],
@@ -456,8 +453,10 @@ def build_direct_diffs(
         else:
             new_map[key] = (header, body)
 
-    def clip(txt: str, limit: int = 2000) -> str:
-        return txt if len(txt) <= limit else txt[:limit] + "\n... (이하 원문 참고)"
+    def clip_new_section(txt: str) -> str:
+        if len(txt) <= DIFF_MAX_CELL_CHARS:
+            return txt
+        return txt[:DIFF_MAX_CELL_CHARS].rsplit("\n", 1)[0] + "\n... (이하 원문 참고)"
 
     diffs: list[dict] = []
     seen_keys: set[str] = set()
@@ -471,7 +470,7 @@ def build_direct_diffs(
                 "article": new_header[:60] or key,
                 "equipGroup": classify_equip_group(new_header + " " + new_body),
                 "old": "(신설)",
-                "new": clip(new_body),
+                "new": clip_new_section(new_body),
             })
         else:
             _, old_body = old_map[key]
@@ -479,11 +478,14 @@ def build_direct_diffs(
                 continue
             if is_noise_diff(old_body) and is_noise_diff(new_body):
                 continue
+            old_snip, new_snip = extract_changed_neighborhood(old_body, new_body)
+            if not old_snip and not new_snip:
+                continue
             diffs.append({
                 "article": new_header[:60] or key,
                 "equipGroup": classify_equip_group(old_body + " " + new_body),
-                "old": clip(old_body),
-                "new": clip(new_body),
+                "old": old_snip or "(신설)",
+                "new": new_snip or "(삭제)",
             })
         if len(diffs) >= max_items:
             return diffs
@@ -496,7 +498,7 @@ def build_direct_diffs(
         diffs.append({
             "article": old_header[:60] or key,
             "equipGroup": classify_equip_group(old_header + " " + old_body),
-            "old": clip(old_body),
+            "old": clip_new_section(old_body),
             "new": "(삭제)",
         })
         if len(diffs) >= max_items:
@@ -1024,8 +1026,8 @@ def fetch_admrul_category_all(
 
     if to_fetch:
         t_d = time.monotonic()
-        log(f"[행정규칙 상세·비교 시작] {cat} | 대상 {len(to_fetch)}건 (병렬 4개, 캐시 {reused_cnt}건)")
-        with ThreadPoolExecutor(max_workers=4) as ex:
+        log(f"[행정규칙 상세·비교 시작] {cat} | 대상 {len(to_fetch)}건 (병렬 3개, 캐시 {reused_cnt}건)")
+        with ThreadPoolExecutor(max_workers=3) as ex:
             future_map = {
                 ex.submit(
                     fetch_admrul_detail,
@@ -1329,7 +1331,6 @@ def extract_link_url(tag, base_url: str) -> str:
 
 
 def build_opinion_file_url(file_seq: str, file_key: str, scripts_text: str, page_url: str) -> str:
-    """입법센터 페이지 내 fnDownload 스크립트에서 실제 다운로드 URL 패턴 추출"""
     m_fn = re.search(r"function\s+fnDownload\s*\([^)]*\)\s*\{([^}]{0,800})\}", scripts_text, flags=re.DOTALL)
     if m_fn:
         body = m_fn.group(1)
@@ -1344,7 +1345,6 @@ def build_opinion_file_url(file_seq: str, file_key: str, scripts_text: str, page
 
 
 def fetch_notice_detail(url: str) -> tuple[str, list[dict]]:
-    """국민참여입법센터 예고 상세 페이지에서 주요내용 + 첨부파일(fnDownload/docOpen 파라미터 포함) 추출"""
     if not url or "opinion.lawmaking.go.kr/gcom/" not in url:
         return "", []
     try:
@@ -1356,7 +1356,6 @@ def fetch_notice_detail(url: str) -> tuple[str, list[dict]]:
         seen_names: set[str] = set()
         file_ext_re = re.compile(r"\.(hwp|hwpx|pdf|doc|docx|xls|xlsx|zip)\b", re.IGNORECASE)
 
-        # 1) <button onclick="fnDownload('seq','key')"> 방식 (입법센터 표준)
         for btn in soup.find_all(["button", "a"]):
             onclick = (btn.get("onclick") or "").strip()
             name = btn.get_text(" ", strip=True)
@@ -1372,37 +1371,15 @@ def fetch_notice_detail(url: str) -> tuple[str, list[dict]]:
                 seen_names.add(name)
                 f_seq, f_key = m_dl.group(1), m_dl.group(2)
                 dl_url = build_opinion_file_url(f_seq, f_key, scripts_text, url)
-                view_url = ""
-                doc_view = None
-                parent = btn.parent
-                if parent is not None:
-                    for sib in parent.find_all(["button", "a"]):
-                        s_oc = (sib.get("onclick") or "").strip()
-                        m_doc = re.search(
-                            r"docOpen\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]?(\d+)['\"]?\s*,\s*['\"]([^'\"]+)['\"]",
-                            s_oc,
-                        )
-                        if m_doc:
-                            view_url = url
-                            doc_view = {
-                                "viewType": m_doc.group(1),
-                                "viewFileSeq": m_doc.group(2),
-                                "viewDidCf": m_doc.group(3),
-                            }
-                            break
                 is_comp = ("대비표" in name) or ("신" in name and "구" in name and "조문" in name)
-                att_obj = {
+                attachments.append({
                     "name": name,
                     "downloadUrl": dl_url,
-                    "viewUrl": view_url,
+                    "viewUrl": "",
                     "isComparison": is_comp,
-                }
-                if doc_view:
-                    att_obj["docView"] = doc_view
-                attachments.append(att_obj)
+                })
                 continue
 
-            # 2) 일반 <a href> 파일 링크 방식
             href = (btn.get("href") or "").strip()
             is_file = bool(file_ext_re.search(name)) or any(
                 k in (href + " " + onclick).lower()
@@ -1475,7 +1452,6 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
             added += 1
         return added
 
-    # 1) 입법예고 (ogLmPp)
     og_url = "https://opinion.lawmaking.go.kr/gcom/ogLmPp"
     try:
         t0 = time.monotonic()
@@ -1537,7 +1513,6 @@ def fetch_opinion_notices(now: datetime) -> tuple[list[dict], set[str]]:
     except Exception as e:
         log(f"[입법센터 입법예고 수집 실패] {e}")
 
-    # 2) 행정예고 (admpp)
     adm_url = "https://opinion.lawmaking.go.kr/gcom/admpp"
     adm_base_params = {
         "myOpnYn": "",
@@ -1746,7 +1721,7 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v2.4 시작")
+    log("fetch_laws.py v2.5 시작")
     existing = load_existing_data()
 
     new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
