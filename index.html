@@ -180,11 +180,20 @@
     }
     @media (max-width: 980px) { .list-card { position: static; } }
     .list-header {
-      padding: 14px 18px; border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       font-size: 13px; font-weight: 700; color: var(--text-sub);
     }
-    .list-header span.total-count { color: var(--muted); font-weight: 600; }
+    .list-header-right { display: flex; align-items: center; gap: 8px; }
+    .list-header span.total-count { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .sort-seg {
+      display: inline-flex; background: #f1f5f9; border-radius: 7px; padding: 2px; gap: 2px;
+    }
+    .sort-btn {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px;
+      color: var(--muted); transition: all 0.15s;
+    }
+    .sort-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
     .list-scroll { max-height: calc(100vh - 260px); overflow-y: auto; }
     .list-item {
       padding: 15px 18px 15px 15px; border-bottom: 1px solid #f1f5f9;
@@ -288,7 +297,6 @@
     .reason-bullets { list-style: disc; padding-left: 18px; display: grid; gap: 6px; }
     .bulk-note { margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12.5px; }
 
-    /* Attachments Card (Sheet 2) */
     .att-list { display: grid; gap: 8px; }
     .att-row {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
@@ -400,7 +408,10 @@
     <aside class="list-card">
       <div class="list-header">
         <span id="listTitle">확정 법령·기준 목록</span>
-        <span id="listTotal" class="total-count">총 0건</span>
+        <div class="list-header-right">
+          <div id="sortSeg" class="sort-seg"></div>
+          <span id="listTotal" class="total-count">총 0건</span>
+        </div>
       </div>
       <div id="listPanel" class="list-scroll"></div>
     </aside>
@@ -450,7 +461,8 @@
       sheet: "confirmed",
       category: "전체",
       quickAnnex: null,
-      statusFilter: null, // null | 'activeImmediate' | 'upcoming' | 'grace' | 'retro'
+      statusFilter: null,
+      sortMode: "date", // 'date' (최신순 기본) | 'code' (NFTC->NFPC 번호순, 번호 없는 항목 맨 아래)
       onlyChangedDiffs: true,
       equipFilter: "전체",
       search: "",
@@ -477,7 +489,7 @@
 
     function getEnforcementInfo(item) {
       const eff = parseYmd(item.effectiveDate);
-      if (!eff) return { isUpcoming: false, label: "시행중", badgeCls: "b-law-src", dDay: 0 };
+      if (!eff) return { isUpcoming: false, label: "시행중", shortLabel: "시행중", badgeCls: "b-law-src", dDay: 0 };
       const today = getTodayKstDate();
       const diffDays = Math.round((eff.getTime() - today.getTime()) / 86400000);
       if (diffDays > 0) {
@@ -529,6 +541,33 @@
       if (annexMatch) return `[${annexMatch[1].replace(/\s+/g, " ")}]`;
       if (item._origin === "draft") return item.type || "예고";
       return item.category || "";
+    }
+
+    function getCodeSortKey(item) {
+      const title = item.title || "";
+      const m = title.match(/\b(NF[PT]C)\s*(\d{3})([A-Z]?)\b/i);
+      if (m) {
+        const typeRank = m[1].toUpperCase() === "NFTC" ? 0 : 1; // NFTC 먼저 -> NFPC 바로 뒤
+        return { group: 0, num: Number(m[2]), suffix: (m[3] || "").toUpperCase(), typeRank, title };
+      }
+      // 번호 없는 항목(운영규정 · 시행령 별표 · 기타 법령)은 맨 아래 배치
+      if (item.category === "NFTC" || item.category === "NFPC") {
+        return { group: 1, num: 9999, suffix: "", typeRank: item.category === "NFTC" ? 0 : 1, title };
+      }
+      if (item.category === "시행령 별표") {
+        return { group: 2, num: 9999, suffix: "", typeRank: 0, title };
+      }
+      return { group: 3, num: 9999, suffix: "", typeRank: 0, title };
+    }
+
+    function compareByCodePair(a, b) {
+      const ka = getCodeSortKey(a);
+      const kb = getCodeSortKey(b);
+      if (ka.group !== kb.group) return ka.group - kb.group;
+      if (ka.num !== kb.num) return ka.num - kb.num;
+      if (ka.suffix !== kb.suffix) return ka.suffix.localeCompare(kb.suffix);
+      if (ka.typeRank !== kb.typeRank) return ka.typeRank - kb.typeRank;
+      return ka.title.localeCompare(kb.title, "ko");
     }
 
     function getCategoryBadgeInfo(item) {
@@ -710,7 +749,7 @@
 
     function getFilteredList() {
       const q = state.search.trim().toLowerCase();
-      return getSheetItems().filter(item => {
+      const filtered = getSheetItems().filter(item => {
         if (!matchesCategory(item, state.category)) return false;
         if (state.sheet === "confirmed" && state.quickAnnex) {
           const hasTag = (item.annexTags || []).includes(state.quickAnnex) || (item.title || "").includes(state.quickAnnex);
@@ -727,6 +766,11 @@
         }
         return true;
       });
+
+      if (state.sheet === "confirmed" && state.sortMode === "code") {
+        return [...filtered].sort(compareByCodePair);
+      }
+      return filtered;
     }
 
     function getEmptyDiffMessage(item) {
@@ -852,6 +896,18 @@
       const listTitles = { confirmed: "확정 법령·기준 목록", draft: "입법·행정예고 목록", archive: "지난 이력 누적 목록" };
       document.getElementById("listTitle").textContent = listTitles[state.sheet] || "모니터링 대상 목록";
       document.getElementById("listTotal").textContent = `총 ${list.length}건`;
+
+      const sortSeg = document.getElementById("sortSeg");
+      if (state.sheet === "confirmed") {
+        sortSeg.style.display = "inline-flex";
+        sortSeg.innerHTML = `
+          <button type="button" class="sort-btn ${state.sortMode === "date" ? "active" : ""}" onclick="setSortMode('date')">최신순</button>
+          <button type="button" class="sort-btn ${state.sortMode === "code" ? "active" : ""}" onclick="setSortMode('code')">번호순</button>
+        `;
+      } else {
+        sortSeg.style.display = "none";
+        sortSeg.innerHTML = "";
+      }
 
       const el = document.getElementById("listPanel");
       if (!list.length) {
@@ -1194,6 +1250,7 @@
       state.selectedUid = null;
       render();
     }
+    function setSortMode(mode) { state.sortMode = mode; render(); }
     function toggleChangedOnly() { state.onlyChangedDiffs = !state.onlyChangedDiffs; render(); }
     function setEquipFilter(g) { state.equipFilter = g; render(); }
     function setSearch(v) { state.search = v; render(); }
