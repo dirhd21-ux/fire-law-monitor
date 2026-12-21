@@ -150,8 +150,13 @@
     .quick-pill {
       padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
       color: var(--blue); background: var(--blue-bg); border: 1px solid var(--blue-bd);
+      transition: all 0.15s;
     }
     .quick-pill.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .quick-pill.green { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
+    .quick-pill.green.active { background: var(--green); border-color: var(--green); color: #fff; }
+    .quick-pill.amber { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
+    .quick-pill.amber.active { background: var(--amber); border-color: var(--amber); color: #fff; }
     .quick-pill.retro { color: var(--red); background: var(--red-bg); border-color: var(--red-bd); }
     .quick-pill.retro.active { background: var(--red); border-color: var(--red); color: #fff; }
     .filter-hint { font-size: 12.5px; color: var(--muted); font-weight: 500; }
@@ -199,6 +204,7 @@
     .b-annex-cat { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
     .b-etc { background: #f1f5f9; color: #334155; border-color: #e2e8f0; }
     .b-law-src { background: var(--green-bg); color: var(--green); border-color: var(--green-bd); }
+    .b-upcoming { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-bd); }
     .b-draft-src { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-bd); }
     .b-arch-src { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-bd); }
     .b-retro { background: var(--red-bg); color: var(--red); border-color: var(--red-bd); }
@@ -221,6 +227,12 @@
       border-radius: 9px; background: var(--dark); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap;
     }
     .btn-primary:hover { background: #1e293b; }
+    .btn-accent {
+      display: inline-flex; align-items: center; gap: 5px; padding: 8px 13px;
+      border-radius: 9px; background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-bd);
+      font-size: 12.5px; font-weight: 700; white-space: nowrap;
+    }
+    .btn-accent:hover { background: #fef3c7; }
 
     .annex-focus-card {
       background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 16px 18px;
@@ -245,8 +257,9 @@
       padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
     .meta-label { font-size: 12.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-    .meta-val { font-size: 14.5px; font-weight: 800; color: var(--text); text-align: right; display: inline-flex; align-items: center; gap: 8px; }
+    .meta-val { font-size: 14.5px; font-weight: 800; color: var(--text); text-align: right; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
     .meta-val.blue { color: var(--blue); }
+    .meta-val.green { color: var(--green); }
     .meta-val.amber { color: var(--amber); }
     .meta-val.red { color: var(--red); }
     .jump-link { font-size: 11.5px; font-weight: 600; color: var(--blue); text-decoration: underline; }
@@ -257,6 +270,7 @@
     .accent-bar { width: 4px; height: 16px; border-radius: 2px; background: var(--dark); flex-shrink: 0; }
     .accent-bar.red { background: var(--red); }
     .accent-bar.amber { background: #d97706; }
+    .accent-bar.blue { background: var(--blue); }
     .sec-title { font-size: 15.5px; font-weight: 800; letter-spacing: -0.2px; }
     .change-pill { font-size: 11.5px; font-weight: 700; color: var(--red); background: var(--red-bg); border: 1px solid var(--red-bd); padding: 2px 8px; border-radius: 999px; }
     .diff-legend { font-size: 12px; color: var(--muted); padding-left: 12px; }
@@ -273,6 +287,25 @@
     .reason-box.amber { background: #fffdf5; border-color: var(--amber-bd); }
     .reason-bullets { list-style: disc; padding-left: 18px; display: grid; gap: 6px; }
     .bulk-note { margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12.5px; }
+
+    /* Attachments Card (Sheet 2) */
+    .att-list { display: grid; gap: 8px; }
+    .att-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--border);
+    }
+    .att-row.comp { background: #fffdf5; border-color: var(--amber-bd); }
+    .att-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .att-name { font-size: 13.5px; font-weight: 700; color: var(--text); word-break: break-all; }
+    .att-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .att-btn {
+      display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: 8px;
+      font-size: 12px; font-weight: 700; border: 1px solid var(--border); background: var(--surface); color: #334155;
+      white-space: nowrap;
+    }
+    .att-btn:hover { background: #f1f5f9; border-color: var(--border-strong); }
+    .att-btn.primary { background: var(--dark); border-color: var(--dark); color: #fff; }
+    .att-btn.primary:hover { background: #1e293b; }
 
     .equip-filter-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
     .mini-chip { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); color: var(--text-sub); background: var(--surface); }
@@ -417,8 +450,7 @@
       sheet: "confirmed",
       category: "전체",
       quickAnnex: null,
-      onlyRetroOrGrace: false,
-      excludeRetroOrGrace: false,
+      statusFilter: null, // null | 'activeImmediate' | 'upcoming' | 'grace' | 'retro'
       onlyChangedDiffs: true,
       equipFilter: "전체",
       search: "",
@@ -429,6 +461,48 @@
       draftNotices: [],
       archivedItems: []
     };
+
+    function getTodayKstDate() {
+      const now = new Date();
+      const kstMs = now.getTime() + (now.getTimezoneOffset() + 540) * 60000;
+      const d = new Date(kstMs);
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    function parseYmd(str) {
+      const m = String(str || "").match(/(20\d{2})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+      if (!m) return null;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+
+    function getEnforcementInfo(item) {
+      const eff = parseYmd(item.effectiveDate);
+      if (!eff) return { isUpcoming: false, label: "시행중", badgeCls: "b-law-src", dDay: 0 };
+      const today = getTodayKstDate();
+      const diffDays = Math.round((eff.getTime() - today.getTime()) / 86400000);
+      if (diffDays > 0) {
+        return {
+          isUpcoming: true,
+          label: `시행예정 (D-${diffDays})`,
+          shortLabel: `시행예정 D-${diffDays}`,
+          badgeCls: "b-upcoming",
+          dDay: diffDays
+        };
+      }
+      return {
+        isUpcoming: false,
+        label: "시행중",
+        shortLabel: "시행중",
+        badgeCls: "b-law-src",
+        dDay: diffDays
+      };
+    }
+
+    function normalizeApplyType(type) {
+      if (type === "소급적용") return "소급적용";
+      if (type === "유예기간") return "유예기간";
+      return "즉시적용";
+    }
 
     function escapeHtml(str) {
       return String(str || "")
@@ -475,12 +549,14 @@
       if (item._origin === "draft") {
         return { cls: "b-draft-src", label: item.status === "예고종료" ? "예고종료" : "의견수렴중" };
       }
-      return { cls: "b-law-src", label: "법제처" };
+      const enf = getEnforcementInfo(item);
+      return { cls: enf.badgeCls, label: enf.shortLabel };
     }
 
     function getApplyBadgeClass(type) {
-      if (type === "소급적용") return "b-retro";
-      if (type === "유예기간") return "b-grace";
+      const norm = normalizeApplyType(type);
+      if (norm === "소급적용") return "b-retro";
+      if (norm === "유예기간") return "b-grace";
       return "b-new";
     }
 
@@ -582,7 +658,7 @@
       const cleaned = stripRawTags(text).trim();
       if (!cleaned) return [];
       const expanded = cleaned
-        .replace(/([다함임음됨]\.)\s+/g, "$1\n")
+        .replace(/([가-힣][다함임음됨]\.)\s+(?=[가-힣\d(「\[])/g, "$1\n")
         .replace(/\r\n/g, "\n");
       return expanded
         .split(/\n+/)
@@ -621,6 +697,17 @@
       return cat === "법제처 이전" ? item._archivedFromLaw : !item._archivedFromLaw;
     }
 
+    function matchesStatusFilter(item, filterKey) {
+      if (!filterKey) return true;
+      const enf = getEnforcementInfo(item);
+      const apply = normalizeApplyType(item.applyType);
+      if (filterKey === "activeImmediate") return !enf.isUpcoming && apply === "즉시적용";
+      if (filterKey === "upcoming") return enf.isUpcoming;
+      if (filterKey === "grace") return apply === "유예기간";
+      if (filterKey === "retro") return apply === "소급적용";
+      return true;
+    }
+
     function getFilteredList() {
       const q = state.search.trim().toLowerCase();
       return getSheetItems().filter(item => {
@@ -629,8 +716,10 @@
           const hasTag = (item.annexTags || []).includes(state.quickAnnex) || (item.title || "").includes(state.quickAnnex);
           if (!hasTag) return false;
         }
-        if (state.onlyRetroOrGrace && !["소급적용", "유예기간"].includes(item.applyType)) return false;
-        if (state.excludeRetroOrGrace && ["소급적용", "유예기간"].includes(item.applyType)) return false;
+        if ((state.sheet === "confirmed" || state.sheet === "archive") && state.statusFilter) {
+          const isLawLike = item._origin === "law" || (item._origin === "archive" && item._archivedFromLaw);
+          if (!isLawLike || !matchesStatusFilter(item, state.statusFilter)) return false;
+        }
         if (q) {
           const diffsTxt = (item.diffs || []).map(d => `${d.article || ""} ${d.old || ""} ${d.new || ""}`).join(" ");
           const hay = `${item.title || ""} ${item.category || ""} ${item.ministry || ""} ${item.reason || ""} ${item.summary || ""} ${item.addendum || ""} ${item.archivedAt || ""} ${diffsTxt}`.toLowerCase();
@@ -692,6 +781,13 @@
     function renderFilterBar() {
       const sheetItems = getSheetItems();
       const bar = document.getElementById("filterBar");
+      const statusPillsHtml = `
+        <span class="quick-divider"></span>
+        <button type="button" class="quick-pill green ${state.statusFilter === "activeImmediate" ? "active" : ""}" onclick="toggleStatusFilter('activeImmediate')">시행중만 (즉시적용)</button>
+        <button type="button" class="quick-pill ${state.statusFilter === "upcoming" ? "active" : ""}" onclick="toggleStatusFilter('upcoming')">시행예정만</button>
+        <button type="button" class="quick-pill amber ${state.statusFilter === "grace" ? "active" : ""}" onclick="toggleStatusFilter('grace')">유예기간만</button>
+        <button type="button" class="quick-pill retro ${state.statusFilter === "retro" ? "active" : ""}" onclick="toggleStatusFilter('retro')">소급적용만</button>
+      `;
 
       if (state.sheet === "confirmed") {
         const cats = ["전체", "NFPC", "NFTC", "시행령 별표", "기타 법령"];
@@ -704,10 +800,9 @@
             <span class="quick-divider"></span>
             <button type="button" class="quick-pill ${state.quickAnnex === "별표 2" ? "active" : ""}" onclick="toggleQuickAnnex('별표 2')">[별표 2]</button>
             <button type="button" class="quick-pill ${state.quickAnnex === "별표 4" ? "active" : ""}" onclick="toggleQuickAnnex('별표 4')">[별표 4]</button>
-            <button type="button" class="quick-pill retro ${state.onlyRetroOrGrace ? "active" : ""}" onclick="toggleRetro()">소급·유예만</button>
-            <button type="button" class="quick-pill ${state.excludeRetroOrGrace ? "active" : ""}" onclick="toggleExcludeRetro()">소급·유예 제외</button>
+            ${statusPillsHtml}
           </div>
-          <span class="filter-hint">공포·시행 확정된 법령 및 화재안전기준</span>
+          <span class="filter-hint">오늘 날짜 기준 시행 여부 자동 판별</span>
         `;
       } else if (state.sheet === "draft") {
         const cats = ["전체", "입법예고", "행정예고"];
@@ -728,9 +823,7 @@
               const cnt = sheetItems.filter(it => matchesCategory(it, c)).length;
               return `<button type="button" class="cat-pill ${state.category === c ? "active-purple" : ""}" onclick="setCategory('${escapeHtml(c)}')">${escapeHtml(c)} <span class="cnt">${cnt}</span></button>`;
             }).join("")}
-            <span class="quick-divider"></span>
-            <button type="button" class="quick-pill retro ${state.onlyRetroOrGrace ? "active" : ""}" onclick="toggleRetro()">소급·유예만</button>
-            <button type="button" class="quick-pill ${state.excludeRetroOrGrace ? "active" : ""}" onclick="toggleExcludeRetro()">소급·유예 제외</button>
+            ${statusPillsHtml}
           </div>
           <span class="filter-hint">갱신·종료로 시트 1·2에서 내려간 이력 누적 보관</span>
         `;
@@ -773,10 +866,12 @@
         const isSel = item._uid === state.selectedUid;
         let selCls = isSel ? (state.sheet === "draft" ? "selected-draft" : (state.sheet === "archive" ? "selected-archive" : "selected")) : "";
         const isLawLike = item._origin === "law" || (item._origin === "archive" && item._archivedFromLaw);
+        const normApply = normalizeApplyType(item.applyType);
+        const enf = isLawLike ? getEnforcementInfo(item) : null;
         const datesHtml = state.sheet === "archive"
           ? `<span>이동일 ${escapeHtml(item.archivedAt || "-")}</span><span>·</span><span>${isLawLike ? `시행 ${escapeHtml(item.effectiveDate || "-")}` : escapeHtml(item.period || "-")}</span>`
           : isLawLike
-            ? `<span>공포일 ${escapeHtml(item.promulgationDate || "-")}</span><span>·</span><span>시행예정 ${escapeHtml(item.effectiveDate || "-")}</span>`
+            ? `<span>공포일 ${escapeHtml(item.promulgationDate || "-")}</span><span>·</span><span>${enf.isUpcoming ? "시행예정" : "시행일"} ${escapeHtml(item.effectiveDate || "-")}</span>`
             : `<span>${escapeHtml(item.ministry || "-")}</span><span>·</span><span>${escapeHtml(item.period || "-")}</span>`;
 
         return `
@@ -785,8 +880,8 @@
               <div class="item-badges">
                 <span class="badge ${catInfo.cls}">${escapeHtml(catInfo.label)}</span>
                 <span class="badge ${srcInfo.cls}">${escapeHtml(srcInfo.label)}</span>
-                ${isLawLike && item.applyType && item.applyType !== "신규적용"
-                  ? `<span class="badge ${getApplyBadgeClass(item.applyType)}">${escapeHtml(item.applyType)}</span>`
+                ${isLawLike && normApply !== "즉시적용"
+                  ? `<span class="badge ${getApplyBadgeClass(normApply)}">${escapeHtml(normApply)}</span>`
                   : ""}
               </div>
               <span class="code-tag">${escapeHtml(codeTag)}</span>
@@ -800,7 +895,8 @@
 
     function renderLawDetail(item, archiveStripHtml) {
       const catInfo = getCategoryBadgeInfo(item);
-      const srcInfo = getSourceBadgeInfo(item);
+      const enf = getEnforcementInfo(item);
+      const normApply = normalizeApplyType(item.applyType);
       const codeTag = extractCodeTag(item);
       const diffs = item.diffs || [];
       const changedDiffs = diffs.filter(d => !isNoiseOrSameDiff(d));
@@ -811,7 +907,7 @@
       const reasonStr = String(item.reason || "");
       const isBulkRev = reasonStr.includes("[일괄개정]");
       const reasonBullets = splitReasonBullets(reasonStr || "상세 개정이유는 상단 원문 보기에서 확인하세요.");
-      const effColor = item.applyType === "소급적용" ? "red" : "blue";
+      const effColor = enf.isUpcoming ? "blue" : "green";
       const diffSourceNote = item.diffSource === "directCompare" && item.prevVersion
         ? `직전본(${escapeHtml(item.prevVersion)}) 원문 직접 비교`
         : "";
@@ -846,7 +942,7 @@
           <div class="hero-top">
             <div class="item-badges">
               <span class="badge ${catInfo.cls}">${escapeHtml(catInfo.label)}</span>
-              <span class="badge ${srcInfo.cls}">${escapeHtml(item._origin === "archive" ? "아카이브 보관본" : "법제처 (공포)")}</span>
+              <span class="badge ${enf.badgeCls}">${escapeHtml(enf.label)}</span>
               ${codeTag ? `<span class="badge b-code-pill">${escapeHtml(codeTag)}</span>` : ""}
               ${(item.annexTags || []).map(t => `<span class="badge b-annex-cat">${escapeHtml(t)}</span>`).join("")}
             </div>
@@ -863,13 +959,16 @@
               <span class="meta-val">${escapeHtml(item.promulgationDate || "-")}</span>
             </div>
             <div class="meta-box">
-              <span class="meta-label">시행예정일 (시행일)</span>
-              <span class="meta-val ${effColor}">${escapeHtml(item.effectiveDate || "-")}</span>
+              <span class="meta-label">${enf.isUpcoming ? "시행예정일" : "시행일"}</span>
+              <span class="meta-val ${effColor}">
+                <span>${escapeHtml(item.effectiveDate || "-")}</span>
+                <span class="badge ${enf.badgeCls}">${escapeHtml(enf.label)}</span>
+              </span>
             </div>
             <div class="meta-box">
               <span class="meta-label">적용 기준 (부칙)</span>
               <span class="meta-val">
-                <span class="badge ${getApplyBadgeClass(item.applyType)}">${escapeHtml(item.applyType || "신규적용")}</span>
+                <span class="badge ${getApplyBadgeClass(normApply)}">${escapeHtml(normApply)}</span>
                 <button type="button" class="jump-link" onclick="document.getElementById('addendumCard')?.scrollIntoView({behavior:'smooth'})">부칙 ↓</button>
               </span>
             </div>
@@ -975,6 +1074,9 @@
 
     function renderDraftDetail(item, archiveStripHtml) {
       const statusLabel = item.status || "의견수렴중";
+      const attachments = item.attachments || [];
+      const compFile = attachments.find(a => a.isComparison);
+
       return `
         <article class="card">
           <div class="hero-top">
@@ -983,7 +1085,10 @@
               <span class="badge b-etc">${escapeHtml(item.ministry || "소관기관 미표시")}</span>
               <span class="badge ${statusLabel === "예고종료" ? "b-new" : "b-grace"}">${escapeHtml(statusLabel)}</span>
             </div>
-            <a class="btn-primary" href="${escapeHtml(item.sourceUrl || "https://opinion.lawmaking.go.kr")}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>
+            <div class="hero-actions">
+              ${compFile ? `<a class="btn-accent" href="${escapeHtml(compFile.viewUrl || compFile.downloadUrl)}" target="_blank" rel="noopener noreferrer">신·구조문대비표 ↗</a>` : ""}
+              <a class="btn-primary" href="${escapeHtml(item.sourceUrl || "https://opinion.lawmaking.go.kr")}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>
+            </div>
           </div>
           ${archiveStripHtml}
           <h2 class="hero-title">${escapeHtml(item.title)}</h2>
@@ -1015,6 +1120,35 @@
               ${splitReasonBullets(item.summary || "국민참여입법센터에 등록된 예고안입니다. 미확정 단계이므로 원문 및 의견수렴 결과를 참고용으로 확인하세요.").map(b => `<li>${escapeHtml(b)}</li>`).join("")}
             </ul>
           </div>
+        </article>
+
+        <article class="card">
+          <div class="sec-head" style="margin-bottom:12px;">
+            <div class="sec-title-line">
+              <span class="accent-bar blue"></span>
+              <h3 class="sec-title">첨부파일 바로가기 (신·구조문대비표 · 개정안)</h3>
+            </div>
+          </div>
+          ${attachments.length ? `
+            <div class="att-list">
+              ${attachments.map(a => `
+                <div class="att-row ${a.isComparison ? "comp" : ""}">
+                  <div class="att-info">
+                    ${a.isComparison ? `<span class="badge b-grace">대비표</span>` : `<span class="badge b-etc">첨부</span>`}
+                    <span class="att-name">${escapeHtml(a.name)}</span>
+                  </div>
+                  <div class="att-btns">
+                    ${a.viewUrl ? `<a class="att-btn primary" href="${escapeHtml(a.viewUrl)}" target="_blank" rel="noopener noreferrer">바로보기 ↗</a>` : ""}
+                    <a class="att-btn" href="${escapeHtml(a.downloadUrl || item.sourceUrl)}" target="_blank" rel="noopener noreferrer">다운로드 ↓</a>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          ` : `
+            <div class="reason-box">
+              첨부파일(HWP/PDF)은 상단 <strong>원문 보기 ↗</strong> 페이지 하단에서 바로 확인·다운로드할 수 있습니다.
+            </div>
+          `}
         </article>
       `;
     }
@@ -1048,23 +1182,15 @@
       state.sheet = sheet;
       state.category = "전체";
       state.quickAnnex = null;
-      state.onlyRetroOrGrace = false;
-      state.excludeRetroOrGrace = false;
+      state.statusFilter = null;
       state.equipFilter = "전체";
       state.selectedUid = null;
       render();
     }
     function setCategory(cat) { state.category = cat; state.quickAnnex = null; state.selectedUid = null; render(); }
     function toggleQuickAnnex(a) { state.quickAnnex = state.quickAnnex === a ? null : a; state.category = "전체"; state.selectedUid = null; render(); }
-    function toggleRetro() {
-      state.onlyRetroOrGrace = !state.onlyRetroOrGrace;
-      if (state.onlyRetroOrGrace) state.excludeRetroOrGrace = false;
-      state.selectedUid = null;
-      render();
-    }
-    function toggleExcludeRetro() {
-      state.excludeRetroOrGrace = !state.excludeRetroOrGrace;
-      if (state.excludeRetroOrGrace) state.onlyRetroOrGrace = false;
+    function toggleStatusFilter(key) {
+      state.statusFilter = state.statusFilter === key ? null : key;
       state.selectedUid = null;
       render();
     }
