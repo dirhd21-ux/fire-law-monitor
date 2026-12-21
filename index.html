@@ -340,6 +340,7 @@
     .diff-collapse-btn.expanded { color: var(--text-sub); background: #eef2f6; }
     .diff-collapse-btn.expanded:hover { background: #e2e8f0; color: var(--text); }
     .muted-line { color: #64748b; }
+    .empty-cell-note { display: inline-block; font-size: 12px; color: #94a3b8; font-style: italic; }
     .del { color: var(--red); text-decoration: line-through; background: #fee2e2; padding: 0 2px; border-radius: 3px; }
     .ins { color: var(--red); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; background: #fef2f2; padding: 0 2px; border-radius: 3px; }
 
@@ -460,7 +461,7 @@
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
     const DIFF_CONTEXT_LINES = 2;
     const DIFF_MIN_COLLAPSE_LINES = 3;
-    const CLAUSE_SIM_THRESHOLD = 0.78;
+    const CLAUSE_SIM_THRESHOLD = 0.82;
 
     const FALLBACK_DATA = {
       updatedAt: "미리보기 · 샘플 데이터",
@@ -680,10 +681,10 @@
         if (!oNorm) continue;
         if (oNorm === norm) return { line: other, score: 1 };
         const lenRatio = Math.min(norm.length, oNorm.length) / Math.max(norm.length, oNorm.length);
-        if (lenRatio < 0.65) continue;
+        if (lenRatio < 0.82) continue;
         const score = calcCharSimilarity(norm, oNorm);
         const sameMarker = marker && extractClauseMarker(other) === marker;
-        const threshold = sameMarker ? 0.68 : CLAUSE_SIM_THRESHOLD;
+        const threshold = sameMarker ? 0.85 : CLAUSE_SIM_THRESHOLD;
         if (score >= threshold && (!best || score > best.score)) {
           best = { line: other, score };
         }
@@ -691,39 +692,10 @@
       return best;
     }
 
-    function diffLineWords(oLine, nLine) {
-      const a = oLine.split(/(\s+)/);
-      const b = nLine.split(/(\s+)/);
-      if (a.length * b.length > 25000) {
-        return {
-          o: `<span class="del">${escapeHtml(oLine)}</span>`,
-          n: `<span class="ins">${escapeHtml(nLine)}</span>`
-        };
-      }
-      const m = a.length, n = b.length;
-      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
-      for (let i = m - 1; i >= 0; i--) {
-        for (let j = n - 1; j >= 0; j--) {
-          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-        }
-      }
-      let i = 0, j = 0, o = "", nn = "";
-      while (i < m && j < n) {
-        if (a[i] === b[j]) {
-          const esc = escapeHtml(a[i]);
-          o += esc; nn += esc;
-          i++; j++;
-        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-          o += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]);
-          i++;
-        } else {
-          nn += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]);
-          j++;
-        }
-      }
-      while (i < m) { o += a[i].trim() ? `<span class="del">${escapeHtml(a[i])}</span>` : escapeHtml(a[i]); i++; }
-      while (j < n) { nn += b[j].trim() ? `<span class="ins">${escapeHtml(b[j])}</span>` : escapeHtml(b[j]); j++; }
-      return { o, n: nn };
+    function formatEmptySide(side) {
+      return side === "old"
+        ? `<span class="empty-cell-note">신설 항목 (현행 없음)</span>`
+        : `<span class="empty-cell-note">삭제된 항목</span>`;
     }
 
     function computeAlignedDiffRows(oldText, newText) {
@@ -740,45 +712,43 @@
         }
       }
 
-      const matchedNewIdx = new Set();
-      const matchedOldIdx = new Set();
       const rows = [];
       let i = 0, j = 0;
 
       while (i < m && j < n) {
         if (oldLines[i].trim() === newLines[j].trim()) {
-          matchedOldIdx.add(i);
-          matchedNewIdx.add(j);
           rows.push({ type: "same", oldHtml: escapeHtml(oldLines[i]), newHtml: escapeHtml(newLines[j]) });
           i++; j++;
         } else if (dp[i + 1][j] >= dp[i][j + 1]) {
           const match = findBestClauseMatch(oldLines[i], newLines);
           if (match) {
-            matchedOldIdx.add(i);
-            const nIdx = newLines.indexOf(match.line);
-            if (nIdx !== -1) matchedNewIdx.add(nIdx);
             rows.push({
               type: "same",
               oldHtml: `<span class="muted-line">${escapeHtml(oldLines[i])}</span>`,
-              newHtml: ""
+              newHtml: formatEmptySide("new")
             });
           } else {
-            rows.push({ type: "changed", oldHtml: `<span class="del">${escapeHtml(oldLines[i])}</span>`, newHtml: "" });
+            rows.push({
+              type: "changed",
+              oldHtml: `<span class="del">${escapeHtml(oldLines[i])}</span>`,
+              newHtml: formatEmptySide("new")
+            });
           }
           i++;
         } else {
           const match = findBestClauseMatch(newLines[j], oldLines);
           if (match) {
-            matchedNewIdx.add(j);
-            const oIdx = oldLines.indexOf(match.line);
-            if (oIdx !== -1) matchedOldIdx.add(oIdx);
             rows.push({
               type: "same",
-              oldHtml: "",
+              oldHtml: formatEmptySide("old"),
               newHtml: `<span class="muted-line">${escapeHtml(newLines[j])}</span>`
             });
           } else {
-            rows.push({ type: "changed", oldHtml: "", newHtml: `<span class="ins">${escapeHtml(newLines[j])}</span>` });
+            rows.push({
+              type: "changed",
+              oldHtml: formatEmptySide("old"),
+              newHtml: `<span class="ins">${escapeHtml(newLines[j])}</span>`
+            });
           }
           j++;
         }
@@ -789,7 +759,7 @@
         rows.push({
           type: match ? "same" : "changed",
           oldHtml: match ? `<span class="muted-line">${escapeHtml(oldLines[i])}</span>` : `<span class="del">${escapeHtml(oldLines[i])}</span>`,
-          newHtml: ""
+          newHtml: formatEmptySide("new")
         });
         i++;
       }
@@ -798,7 +768,7 @@
         const match = findBestClauseMatch(newLines[j], oldLines);
         rows.push({
           type: match ? "same" : "changed",
-          oldHtml: "",
+          oldHtml: formatEmptySide("old"),
           newHtml: match ? `<span class="muted-line">${escapeHtml(newLines[j])}</span>` : `<span class="ins">${escapeHtml(newLines[j])}</span>`
         });
         j++;
