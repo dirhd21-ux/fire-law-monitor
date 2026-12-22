@@ -757,7 +757,7 @@
       const o = stripRawTags(d.old).replace(/\s+/g, "");
       const n = stripRawTags(d.new).replace(/\s+/g, "");
       if (o === n) return true;
-      const noiseRe = /^(?:제\d+조(?:의\d+)?(?:\([^)]*\))?)?[①-⑳가-힣\d.·ㆍ\-~]*(?:\(?(?:현행과같음|생략)\)?)$/;
+      const noiseRe = /^(?:제\d+조(?:의\d+)?(?:\([^)]*\))?)?[①-⑳가-힣\d.·ㆍ\-–—~∼～〜]*(?:\(?(?:현행과같음|생략)\)?)$/;
       return noiseRe.test(o) && noiseRe.test(n);
     }
 
