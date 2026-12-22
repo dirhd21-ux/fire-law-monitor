@@ -758,8 +758,8 @@
     }
 
     function isNoiseOrSameDiff(d) {
-      const o = stripRevTags(d.old).replace(/\s+/g, "");
-      const n = stripRevTags(d.new).replace(/\s+/g, "");
+      const o = stripRevTags(d.old).replace(/[\s\u200B-\u200D\uFEFF]+/g, "");
+      const n = stripRevTags(d.new).replace(/[\s\u200B-\u200D\uFEFF]+/g, "");
       if (o === n) return true;
       const noiseRe = /^(?:제\d+조(?:의\d+)?(?:\([^)]*\))?)?[①-⑳가-힣\d.·ㆍ\-–—~∼～〜]*(?:\(?(?:현행과같음|생략)\)?)$/;
       return noiseRe.test(o) && noiseRe.test(n);
