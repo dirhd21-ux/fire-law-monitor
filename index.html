@@ -547,7 +547,7 @@
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
     const LAW_SNAPSHOT_KEY = "fire_law_confirmed_snapshot_v1";
     const UPDATE_ALERT_START_YMD = "2026-12-23";
-    const REV_TAG_RE = /(?:<|&lt;)\s*(?:개정|신설|전문개정|전부개정|삭제|본조신설|제목개정)[^<>]*?(?:>|&gt;)/g;
+    const REV_TAG_RE = /(?:[<＜〈]|&lt;)\s*(?:개정|신설|전문개정|전부개정|삭제|본조신설|제목개정)[^<>＜＞〈〉]*?(?:[>＞〉]|&gt;)/g;
     const REV_TAG_ONLY_RE = /^(?:<|&lt;)\s*(?:개정|신설|전문개정|전부개정|삭제|본조신설|제목개정)[^<>]*?(?:>|&gt;)$/;
 
     const FALLBACK_DATA = {
