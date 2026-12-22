@@ -547,8 +547,8 @@
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
     const LAW_SNAPSHOT_KEY = "fire_law_confirmed_snapshot_v1";
     const UPDATE_ALERT_START_YMD = "2026-12-23";
-    const REV_TAG_RE = /<(?:개정|신설|전문개정|제목개정)[^>]*>/g;
-    const REV_TAG_ONLY_RE = /^<(?:개정|신설|전문개정|제목개정)[^>]*>$/;
+    const REV_TAG_RE = /(?:<|&lt;)\s*(?:개정|신설|전문개정|전부개정|삭제|본조신설|제목개정)[^<>]*?(?:>|&gt;)/g;
+    const REV_TAG_ONLY_RE = /^(?:<|&lt;)\s*(?:개정|신설|전문개정|전부개정|삭제|본조신설|제목개정)[^<>]*?(?:>|&gt;)$/;
 
     const FALLBACK_DATA = {
       updatedAt: "미리보기 · 샘플 데이터",
@@ -656,6 +656,10 @@
         .replace(/<\/?(?:p|div|span|font|b|strong|em|i|u|sup|sub)\b[^>]*>/gi, "");
     }
 
+    function stripRevTags(str) {
+      return stripRawTags(str).replace(REV_TAG_RE, "");
+    }
+
     function normalizeSimple(str) {
       return stripRawTags(str)
         .replace(/[\u200B-\u200D\uFEFF]/g, "")
@@ -754,8 +758,8 @@
     }
 
     function isNoiseOrSameDiff(d) {
-      const o = stripRawTags(d.old).replace(/\s+/g, "");
-      const n = stripRawTags(d.new).replace(/\s+/g, "");
+      const o = stripRevTags(d.old).replace(/\s+/g, "");
+      const n = stripRevTags(d.new).replace(/\s+/g, "");
       if (o === n) return true;
       const noiseRe = /^(?:제\d+조(?:의\d+)?(?:\([^)]*\))?)?[①-⑳가-힣\d.·ㆍ\-–—~∼～〜]*(?:\(?(?:현행과같음|생략)\)?)$/;
       return noiseRe.test(o) && noiseRe.test(n);
@@ -782,7 +786,7 @@
     function splitClauseLines(text) {
       const cleaned = stripRawTags(text);
       const tokens = [];
-      const protectedText = cleaned.replace(/<(?:신설|개정|전문개정|제목개정)[^>]*>|20\d{2}\.\s*\d{1,2}\.\s*\d{1,2}\./g, m => {
+      const protectedText = cleaned.replace(/<(?:신설|개정|전문개정|전부개정|삭제|본조신설|제목개정)[^>]*>|20\d{2}\.\s*\d{1,2}\.\s*\d{1,2}\./g, m => {
         const key = `__PROT_${tokens.length}__`;
         tokens.push(m);
         return key;
@@ -918,6 +922,14 @@
         };
       }
 
+      if (normalizeSimple(stripRevTags(oLine)) === normalizeSimple(stripRevTags(nLine))) {
+        return {
+          changed: false,
+          o: `<span class="muted-line">${escapeHtml(oLine)}</span>`,
+          n: `<span class="muted-line">${escapeHtml(nLine)}</span>`
+        };
+      }
+
       if (sharedRevTags && sharedRevTags.size && stripSharedRevTags(oLine, sharedRevTags) === stripSharedRevTags(nLine, sharedRevTags)) {
         return {
           changed: false,
@@ -934,10 +946,12 @@
         const oMarkerHtml = markerSame ? escapeHtml(oPart.marker) : `<span class="del">${escapeHtml(oPart.marker)}</span>`;
         const nMarkerHtml = markerSame ? escapeHtml(nPart.marker) : `<span class="ins">${escapeHtml(nPart.marker)}</span>`;
 
+        const oBodyNoRev = normalizeSimple(stripRevTags(oPart.body));
+        const nBodyNoRev = normalizeSimple(stripRevTags(nPart.body));
         const oBodyTrim = stripSharedRevTags(oPart.body, sharedRevTags);
         const nBodyTrim = stripSharedRevTags(nPart.body, sharedRevTags);
 
-        if (oBodyTrim === nBodyTrim) {
+        if (oBodyNoRev === nBodyNoRev || oBodyTrim === nBodyTrim) {
           if (markerSame) {
             return {
               changed: false,
@@ -1084,7 +1098,7 @@
         const j = matchedNewForOld[i];
         if (j === -1) {
           const simp = oldSimple[i];
-          if (REV_TAG_ONLY_RE.test(simp) && sharedRevTags.has(simp)) {
+          if (REV_TAG_ONLY_RE.test(simp)) {
             oldParts.push(`<span class="muted-line">${escapeHtml(oLine)}</span>`);
           } else {
             hasChanged = true;
@@ -1103,7 +1117,7 @@
         const i = matchedOldForNew[j];
         if (i === -1) {
           const simp = newSimple[j];
-          if (REV_TAG_ONLY_RE.test(simp) && sharedRevTags.has(simp)) {
+          if (REV_TAG_ONLY_RE.test(simp)) {
             newParts.push(`<span class="muted-line">${escapeHtml(nLine)}</span>`);
           } else {
             hasChanged = true;
