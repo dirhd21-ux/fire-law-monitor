@@ -645,12 +645,12 @@
       return after11_2 || looksBroken;
     }
 
-    function getDiffStatusLabel(d) {
+    function getDiffStatusLabel(d, isChangedOverride) {
       const o = stripRawTags(d.old).trim();
       const n = stripRawTags(d.new).trim();
       if (!o || o === "(신설)") return { label: "신설됨", cls: "" };
       if (!n || n === "(삭제)") return { label: "삭제됨", cls: "" };
-      if (isNoiseOrSameDiff(d)) return { label: "변경 없음", cls: "same" };
+      if (isChangedOverride === false || isNoiseOrSameDiff(d)) return { label: "변경 없음", cls: "same" };
       return { label: "개정됨", cls: "" };
     }
 
@@ -793,7 +793,6 @@
         };
       }
 
-      // 양쪽 모두 존재하는 <개정 ...> 태그가 줄 위치만 바뀐 경우 변경으로 보지 않음
       if (sharedRevTags && sharedRevTags.size && stripSharedRevTags(oLine, sharedRevTags) === stripSharedRevTags(nLine, sharedRevTags)) {
         return {
           changed: false,
@@ -1004,8 +1003,7 @@
       }];
     }
 
-    function renderDiffRowsHtml(diffIdx, oldText, newText) {
-      const rows = computeAlignedDiffRows(oldText, newText);
+    function renderDiffRowsHtml(rows) {
       return `
         <tr class="diff-body-row">
           <td>${rows.map(r => r.oldHtml).join("\n")}</td>
@@ -1275,10 +1273,15 @@
       const enf = getEnforcementInfo(item);
       const normApply = normalizeApplyType(item.applyType);
       const codeTag = extractCodeTag(item);
-      const diffs = (item.diffs || []).filter(d => !isTruncatedTailDiff(d));
-      const changedDiffs = diffs.filter(d => !isNoiseOrSameDiff(d));
-      const equipGroups = ["전체", ...new Set(diffs.map(d => d.equipGroup).filter(Boolean))];
-      let visibleDiffs = state.onlyChangedDiffs ? changedDiffs : diffs;
+      const rawDiffs = (item.diffs || []).filter(d => !isTruncatedTailDiff(d));
+      const analyzedDiffs = rawDiffs.map(d => {
+        const rows = computeAlignedDiffRows(d.old, d.new);
+        const isActuallyChanged = !isNoiseOrSameDiff(d) && rows.some(r => r.type === "changed");
+        return { ...d, _rows: rows, _changed: isActuallyChanged };
+      });
+      const changedDiffs = analyzedDiffs.filter(d => d._changed);
+      const equipGroups = ["전체", ...new Set(analyzedDiffs.map(d => d.equipGroup).filter(Boolean))];
+      let visibleDiffs = state.onlyChangedDiffs ? changedDiffs : analyzedDiffs;
       if (state.equipFilter !== "전체") visibleDiffs = visibleDiffs.filter(d => d.equipGroup === state.equipFilter);
 
       const reasonStr = String(item.reason || "");
@@ -1380,7 +1383,7 @@
                 <span class="lg-ins">빨간색 강조</span> : 변경·신설 내용 &nbsp;/&nbsp; <span class="lg-del">빨간색 취소선</span> : 삭제된 내용
               </div>
             </div>
-            ${diffs.length ? `
+            ${analyzedDiffs.length ? `
               <button type="button" class="toggle-wrap" onclick="toggleChangedOnly()">
                 <span>변경 조문만 보기</span>
                 <span class="toggle-btn ${state.onlyChangedDiffs ? "on" : ""}">
@@ -1406,8 +1409,8 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${visibleDiffs.map((d, diffIdx) => {
-                    const st = getDiffStatusLabel(d);
+                  ${visibleDiffs.map(d => {
+                    const st = getDiffStatusLabel(d, d._changed);
                     return `
                       <tr class="diff-art-row">
                         <td colspan="2">
@@ -1417,15 +1420,15 @@
                           </div>
                         </td>
                       </tr>
-                      ${renderDiffRowsHtml(diffIdx, d.old, d.new)}
+                      ${renderDiffRowsHtml(d._rows)}
                     `;
                   }).join("")}
                 </tbody>
               </table>
             </div>
-          ` : diffs.length && state.onlyChangedDiffs ? `
+          ` : analyzedDiffs.length && state.onlyChangedDiffs ? `
             <div class="reason-box">
-              변경 조문만 보기 필터가 켜져 있어 동일 조문 ${diffs.length}건이 숨겨져 있습니다.
+              변경 조문만 보기 필터가 켜져 있어 동일 조문 ${analyzedDiffs.length}건이 숨겨져 있습니다.
               <button type="button" class="inline-btn" onclick="toggleChangedOnly()">전체 조문 보기</button>
             </div>
           ` : `
