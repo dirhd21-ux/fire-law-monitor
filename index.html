@@ -122,10 +122,12 @@
     }
     .sheet-tab:hover { color: var(--text); }
     .sheet-tab.active-confirmed { color: var(--blue); border-bottom-color: var(--blue); }
+    .sheet-tab.active-building { color: var(--teal); border-bottom-color: var(--teal); }
     .sheet-tab.active-draft { color: var(--amber); border-bottom-color: var(--amber); }
     .sheet-tab.active-archive { color: var(--purple); border-bottom-color: var(--purple); }
     .count-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; }
     .sheet-tab.active-confirmed .count-badge { background: var(--blue-bg); color: var(--blue); }
+    .sheet-tab.active-building .count-badge { background: var(--teal-bg); color: var(--teal); }
     .sheet-tab.active-draft .count-badge { background: var(--amber-bg); color: var(--amber); }
     .sheet-tab.active-archive .count-badge { background: var(--purple-bg); color: var(--purple); }
 
@@ -142,6 +144,8 @@
     .cat-pill .cnt { font-size: 11px; font-weight: 700; color: #64748b; }
     .cat-pill.active { background: var(--dark); border-color: var(--dark); color: #fff; }
     .cat-pill.active .cnt { color: #cbd5e1; }
+    .cat-pill.active-teal { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .cat-pill.active-teal .cnt { color: #ccfbf1; }
     .cat-pill.active-amber { background: var(--amber); border-color: var(--amber); color: #fff; }
     .cat-pill.active-amber .cnt { color: #fef3c7; }
     .cat-pill.active-purple { background: var(--purple); border-color: var(--purple); color: #fff; }
@@ -166,6 +170,7 @@
     .alert-box { padding: 10px 14px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; }
     .alert-box.warn { background: var(--amber-bg); border: 1px solid var(--amber-bd); color: #92400e; }
     .alert-box.info { background: var(--blue-bg); border: 1px solid var(--blue-bd); color: #1e40af; }
+    .alert-box.teal { background: var(--teal-bg); border: 1px solid var(--teal-bd); color: #115e59; }
     .alert-box.purple { background: var(--purple-bg); border: 1px solid var(--purple-bd); color: #5b21b6; }
 
     .workspace {
@@ -202,6 +207,7 @@
     .list-item:last-child { border-bottom: none; }
     .list-item:hover { background: #f8fafc; }
     .list-item.selected { background: #f8fafc; border-left-color: var(--dark); }
+    .list-item.selected-building { background: #f0fdfa; border-left-color: var(--teal); }
     .list-item.selected-draft { background: #fffdf5; border-left-color: var(--amber); }
     .list-item.selected-archive { background: #faf8ff; border-left-color: var(--purple); }
     .item-top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
@@ -458,15 +464,19 @@
   <nav class="sheet-tabs-wrap">
     <div class="sheet-tabs">
       <button type="button" id="tabConfirmed" class="sheet-tab active-confirmed" onclick="switchSheet('confirmed')">
-        시트 1 · 법제처 확정 법령·기준
+        <span id="labelConfirmed">시트 1 · 법제처 확정 법령·기준</span>
         <span id="countConfirmed" class="count-badge">0</span>
       </button>
+      <button type="button" id="tabBuilding" class="sheet-tab" onclick="switchSheet('building')">
+        <span id="labelBuilding">시트 2 · 건축 방화·설비 기준</span>
+        <span id="countBuilding" class="count-badge">0</span>
+      </button>
       <button type="button" id="tabDraft" class="sheet-tab" onclick="switchSheet('draft')">
-        시트 2 · 국민참여입법센터 (예고 참고)
+        <span id="labelDraft">시트 3 · 국민참여입법센터 (예고 참고)</span>
         <span id="countDraft" class="count-badge">0</span>
       </button>
       <button type="button" id="tabArchive" class="sheet-tab" onclick="switchSheet('archive')">
-        시트 3 · 지난 이력 (누적 아카이브)
+        <span id="labelArchive">시트 4 · 지난 이력 (누적 아카이브)</span>
         <span id="countArchive" class="count-badge">0</span>
       </button>
     </div>
@@ -531,6 +541,9 @@
   </div>
 
   <script>
+    // 건축 방화·설비 기준(시트 2) 표시 스위치 — 문제 발생 시 false로 바꾸면 즉시 숨김
+    const SHOW_BUILDING_SHEET = true;
+
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
     const LAW_SNAPSHOT_KEY = "fire_law_confirmed_snapshot_v1";
     const UPDATE_ALERT_START_YMD = "2026-12-23";
@@ -541,6 +554,7 @@
       updatedAt: "미리보기 · 샘플 데이터",
       apiStatus: "DEMO",
       confirmedLaws: [],
+      buildingLaws: [],
       draftNotices: [],
       archivedItems: []
     };
@@ -558,6 +572,7 @@
       isDemo: true,
       rawMeta: { updatedAt: "", lastAttemptAt: "", apiStatus: "DEMO" },
       confirmedLaws: [],
+      buildingLaws: [],
       draftNotices: [],
       archivedItems: []
     };
@@ -674,6 +689,7 @@
       if (item.annexTags && item.annexTags.length) return `시행령 [${item.annexTags.join("·")}]`;
       const annexMatch = title.match(/\[?\s*(별표\s*\d+(?:\s*의\s*\d+)?)\s*\]?/);
       if (annexMatch) return `[${annexMatch[1].replace(/\s+/g, " ")}]`;
+      if (item._origin === "building") return "국토교통부령";
       if (item._origin === "draft") return item.type || "예고";
       return item.category || "";
     }
@@ -705,6 +721,9 @@
     }
 
     function getCategoryBadgeInfo(item) {
+      if (item._origin === "building") {
+        return { cls: "b-nftc", label: item.category || "건축 규칙" };
+      }
       if (item._origin === "draft" || (item._origin === "archive" && !item._archivedFromLaw)) {
         return { cls: "b-draft-src", label: item.type || "예고" };
       }
@@ -712,6 +731,7 @@
       if (cat === "NFPC") return { cls: "b-nfpc", label: "NFPC" };
       if (cat === "NFTC") return { cls: "b-nftc", label: "NFTC" };
       if (cat === "시행령 별표") return { cls: "b-annex-cat", label: "시행령 별표" };
+      if (cat === "피난·방화구조" || cat === "설비기준") return { cls: "b-nftc", label: cat };
       return { cls: "b-etc", label: cat };
     }
 
@@ -1144,6 +1164,7 @@
 
     function getSheetItems() {
       if (state.sheet === "confirmed") return state.confirmedLaws;
+      if (state.sheet === "building") return state.buildingLaws;
       if (state.sheet === "draft") return state.draftNotices;
       return state.archivedItems;
     }
@@ -1151,6 +1172,7 @@
     function matchesCategory(item, cat) {
       if (cat === "전체") return true;
       if (state.sheet === "confirmed") return (item.category || "기타 법령") === cat;
+      if (state.sheet === "building") return (item.category || "") === cat;
       if (state.sheet === "draft") return (item.type || "") === cat;
       return cat === "법제처 이전" ? item._archivedFromLaw : !item._archivedFromLaw;
     }
@@ -1174,8 +1196,8 @@
           const hasTag = (item.annexTags || []).includes(state.quickAnnex) || (item.title || "").includes(state.quickAnnex);
           if (!hasTag) return false;
         }
-        if ((state.sheet === "confirmed" || state.sheet === "archive") && state.statusFilter) {
-          const isLawLike = item._origin === "law" || (item._origin === "archive" && item._archivedFromLaw);
+        if ((state.sheet === "confirmed" || state.sheet === "building" || state.sheet === "archive") && state.statusFilter) {
+          const isLawLike = item._origin === "law" || item._origin === "building" || (item._origin === "archive" && item._archivedFromLaw);
           if (!isLawLike || !matchesStatusFilter(item, state.statusFilter)) return false;
         }
         if (q) {
@@ -1188,6 +1210,9 @@
 
       if (state.sheet === "confirmed") {
         if (state.sortMode === "code") return [...filtered].sort(compareByCodePair);
+        return [...filtered].sort(compareByLatestDate);
+      }
+      if (state.sheet === "building") {
         return [...filtered].sort(compareByLatestDate);
       }
       return filtered;
@@ -1233,11 +1258,24 @@
         ? `최근 동기화: ${updated} (마지막 시도: ${attempt})`
         : `최근 동기화: ${updated}`;
 
+      const tabBuilding = document.getElementById("tabBuilding");
+      if (SHOW_BUILDING_SHEET) {
+        tabBuilding.style.display = "inline-flex";
+        document.getElementById("labelDraft").textContent = "시트 3 · 국민참여입법센터 (예고 참고)";
+        document.getElementById("labelArchive").textContent = "시트 4 · 지난 이력 (누적 아카이브)";
+      } else {
+        tabBuilding.style.display = "none";
+        document.getElementById("labelDraft").textContent = "시트 2 · 국민참여입법센터 (예고 참고)";
+        document.getElementById("labelArchive").textContent = "시트 3 · 지난 이력 (누적 아카이브)";
+      }
+
       document.getElementById("countConfirmed").textContent = state.confirmedLaws.length;
+      document.getElementById("countBuilding").textContent = state.buildingLaws.length;
       document.getElementById("countDraft").textContent = state.draftNotices.length;
       document.getElementById("countArchive").textContent = state.archivedItems.length;
 
       document.getElementById("tabConfirmed").className = "sheet-tab" + (state.sheet === "confirmed" ? " active-confirmed" : "");
+      tabBuilding.className = "sheet-tab" + (state.sheet === "building" ? " active-building" : "");
       document.getElementById("tabDraft").className = "sheet-tab" + (state.sheet === "draft" ? " active-draft" : "");
       document.getElementById("tabArchive").className = "sheet-tab" + (state.sheet === "archive" ? " active-archive" : "");
     }
@@ -1268,6 +1306,18 @@
           </div>
           <span class="filter-hint">오늘 날짜 기준 시행 여부 자동 판별</span>
         `;
+      } else if (state.sheet === "building") {
+        const cats = ["전체", "피난·방화구조", "설비기준"];
+        bar.innerHTML = `
+          <div class="pill-group">
+            ${cats.map(c => {
+              const cnt = sheetItems.filter(it => matchesCategory(it, c)).length;
+              return `<button type="button" class="cat-pill ${state.category === c ? "active-teal" : ""}" onclick="setCategory('${escapeHtml(c)}')">${escapeHtml(c)} <span class="cnt">${cnt}</span></button>`;
+            }).join("")}
+            ${statusPillsHtml}
+          </div>
+          <span class="filter-hint">국토교통부령 건축 피난·방화·설비 기준</span>
+        `;
       } else if (state.sheet === "draft") {
         const cats = ["전체", "입법예고", "행정예고"];
         bar.innerHTML = `
@@ -1289,7 +1339,7 @@
             }).join("")}
             ${statusPillsHtml}
           </div>
-          <span class="filter-hint">갱신·종료로 시트 1·2에서 내려간 이력 누적 보관</span>
+          <span class="filter-hint">갱신·종료로 이전 시트에서 내려간 이력 누적 보관</span>
         `;
       }
     }
@@ -1302,10 +1352,12 @@
       } else if (st && st !== "OK" && !st.startsWith("OK")) {
         alerts.push(`<div class="alert-box warn"><strong>최근 자동 수집 안내:</strong> 외부 서버 일시 연결 지연으로 직전 정상 데이터를 유지 중입니다.</div>`);
       }
-      if (state.sheet === "draft") {
+      if (state.sheet === "building") {
+        alerts.push(`<div class="alert-box teal"><strong>건축 방화·설비 기준:</strong> 국토교통부령 「건축물의 피난ㆍ방화구조 등의 기준에 관한 규칙」 및 「건축물의 설비기준 등에 관한 규칙」을 법제처에서 자동 수집합니다.</div>`);
+      } else if (state.sheet === "draft") {
         alerts.push(`<div class="alert-box warn"><strong>참고용 예고 시트:</strong> 입법·행정예고는 의견수렴 중 변경되거나 미공포될 수 있습니다. 실제 소방설계 기준은 반드시 <strong>시트 1(법제처 확정)</strong>을 확인하세요.</div>`);
       } else if (state.sheet === "archive") {
-        alerts.push(`<div class="alert-box purple"><strong>누적 보관 시트:</strong> 새 개정본 반영이나 예고 종료로 시트 1·2에서 내려간 항목이 자동 보관됩니다.</div>`);
+        alerts.push(`<div class="alert-box purple"><strong>누적 보관 시트:</strong> 새 개정본 반영이나 예고 종료로 내려간 항목이 자동 보관됩니다.</div>`);
       }
       document.getElementById("alertWrap").innerHTML = alerts.length
         ? `<div class="alert-stack">${alerts.join("")}</div>`
@@ -1313,7 +1365,12 @@
     }
 
     function renderList(list) {
-      const listTitles = { confirmed: "확정 법령·기준 목록", draft: "입법·행정예고 목록", archive: "지난 이력 누적 목록" };
+      const listTitles = {
+        confirmed: "확정 법령·기준 목록",
+        building: "건축 방화·설비 규칙 목록",
+        draft: "입법·행정예고 목록",
+        archive: "지난 이력 누적 목록"
+      };
       document.getElementById("listTitle").textContent = listTitles[state.sheet] || "모니터링 대상 목록";
       document.getElementById("listTotal").textContent = `총 ${list.length}건`;
 
@@ -1340,8 +1397,14 @@
         const srcInfo = getSourceBadgeInfo(item);
         const codeTag = extractCodeTag(item);
         const isSel = item._uid === state.selectedUid;
-        let selCls = isSel ? (state.sheet === "draft" ? "selected-draft" : (state.sheet === "archive" ? "selected-archive" : "selected")) : "";
-        const isLawLike = item._origin === "law" || (item._origin === "archive" && item._archivedFromLaw);
+        let selCls = "";
+        if (isSel) {
+          if (state.sheet === "building") selCls = "selected-building";
+          else if (state.sheet === "draft") selCls = "selected-draft";
+          else if (state.sheet === "archive") selCls = "selected-archive";
+          else selCls = "selected";
+        }
+        const isLawLike = item._origin === "law" || item._origin === "building" || (item._origin === "archive" && item._archivedFromLaw);
         const normApply = normalizeApplyType(item.applyType);
         const enf = isLawLike ? getEnforcementInfo(item) : null;
         const datesHtml = state.sheet === "archive"
@@ -1642,11 +1705,14 @@
       const archiveStripHtml = item._origin === "archive"
         ? `<div class="archive-strip"><strong>아카이브 이동일:</strong> ${escapeHtml(item.archivedAt || "-")}${item.firstSeenAt ? ` · <strong>최초 수집일:</strong> ${escapeHtml(item.firstSeenAt)}` : ""} · <strong>사유:</strong> ${escapeHtml(item.archiveReason || "최신 목록 갱신으로 이동")}</div>`
         : "";
-      const isLawLike = item._origin === "law" || (item._origin === "archive" && item._archivedFromLaw);
+      const isLawLike = item._origin === "law" || item._origin === "building" || (item._origin === "archive" && item._archivedFromLaw);
       el.innerHTML = isLawLike ? renderLawDetail(item, archiveStripHtml) : renderDraftDetail(item, archiveStripHtml);
     }
 
     function render() {
+      if (!SHOW_BUILDING_SHEET && state.sheet === "building") {
+        state.sheet = "confirmed";
+      }
       renderHeader();
       renderFilterBar();
       renderAlertBanner();
@@ -1659,6 +1725,7 @@
     }
 
     function switchSheet(sheet) {
+      if (sheet === "building" && !SHOW_BUILDING_SHEET) return;
       state.sheet = sheet;
       state.category = "전체";
       state.quickAnnex = null;
@@ -1706,7 +1773,6 @@
     function checkAndShowUpdateModal() {
       if (state.isDemo || !state.confirmedLaws.length) return;
 
-      // 2026-12-23(KST) 이전에는 팝업을 띄우지 않고 기준 스냅샷만 저장
       if (getTodayKstYmd() < UPDATE_ALERT_START_YMD) {
         saveConfirmedSnapshot();
         return;
@@ -1718,7 +1784,6 @@
         if (raw) prev = JSON.parse(raw);
       } catch (e) {}
 
-      // 기존 기록이 없는 첫 방문이면 현재 상태를 기준점으로만 저장
       if (!prev || typeof prev !== "object" || !Object.keys(prev).length) {
         saveConfirmedSnapshot();
         return;
@@ -1816,6 +1881,7 @@
           const json = await res.json();
           const hasAny =
             (json.confirmedLaws && json.confirmedLaws.length) ||
+            (json.buildingLaws && json.buildingLaws.length) ||
             (json.draftNotices && json.draftNotices.length) ||
             (json.archivedItems && json.archivedItems.length);
           if (hasAny) {
@@ -1832,13 +1898,17 @@
         apiStatus: src.apiStatus || "DEMO"
       };
       state.confirmedLaws = (src.confirmedLaws || []).map((item, idx) => ({ ...item, _origin: "law", _uid: `law::${item.id || idx}` }));
+      state.buildingLaws = (src.buildingLaws || []).map((item, idx) => ({ ...item, _origin: "building", _uid: `bldg::${item.id || idx}` }));
       state.draftNotices = (src.draftNotices || []).map((item, idx) => ({ ...item, _origin: "draft", _uid: `draft::${item.id || idx}` }));
-      state.archivedItems = (src.archivedItems || []).map((item, idx) => ({
-        ...item,
-        _origin: "archive",
-        _archivedFromLaw: (item.originSheet || "법제처 확정") === "법제처 확정",
-        _uid: `arch::${item.originSheet || "law"}::${item.id || idx}`
-      }));
+      state.archivedItems = (src.archivedItems || []).map((item, idx) => {
+        const originSheet = item.originSheet || "법제처 확정";
+        return {
+          ...item,
+          _origin: "archive",
+          _archivedFromLaw: originSheet === "법제처 확정" || originSheet === "건축 방화·설비",
+          _uid: `arch::${originSheet}::${item.id || idx}`
+        };
+      });
       render();
       maybeShowNoticeModal();
     }
