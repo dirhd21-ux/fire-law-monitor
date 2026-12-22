@@ -350,10 +350,79 @@
     .modal-backdrop.open { display: flex; }
     .modal-card { background: var(--surface); border-radius: 16px; max-width: 500px; width: 100%; padding: 24px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); }
     .modal-badge { display: inline-block; font-size: 11.5px; font-weight: 700; color: #b91c1c; background: var(--red-bg); border: 1px solid var(--red-bd); padding: 3px 9px; border-radius: 999px; margin-bottom: 10px; }
+    .modal-badge.blue { color: var(--blue); background: var(--blue-bg); border-color: var(--blue-bd); }
     .modal-card h2 { font-size: 18px; font-weight: 800; margin-bottom: 14px; }
     .modal-list { list-style: none; display: grid; gap: 10px; font-size: 13.5px; color: #334155; line-height: 1.6; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
     .modal-btn { width: 100%; padding: 12px 16px; border-radius: 10px; background: var(--dark); color: #fff; font-size: 14px; font-weight: 700; }
     .modal-btn:hover { background: #1e293b; }
+
+    .update-modal-card {
+      max-width: 560px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .update-modal-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: -8px;
+      margin-bottom: 14px;
+    }
+    .update-list {
+      overflow-y: auto;
+      max-height: 48vh;
+      display: grid;
+      gap: 8px;
+      padding-right: 4px;
+      margin-bottom: 16px;
+    }
+    .update-row {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .update-row:hover {
+      background: var(--blue-bg);
+      border-color: var(--blue-bd);
+    }
+    .update-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .update-row-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.4;
+      margin-bottom: 4px;
+    }
+    .update-row-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 8px;
+    }
+    .modal-btn-sub {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .modal-btn-sub:hover { background: #e2e8f0; }
   </style>
 </head>
 <body>
@@ -448,8 +517,23 @@
     </div>
   </div>
 
+  <div id="updateModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+    <div class="modal-card update-modal-card">
+      <span class="modal-badge blue">시트 1 · 확정 법령 업데이트</span>
+      <h2 id="updateModalTitle">새로 개정·반영된 법령이 있습니다</h2>
+      <p id="updateModalSub" class="update-modal-sub">항목을 클릭하면 해당 법령 상세 화면으로 바로 이동합니다.</p>
+      <div id="updateModalList" class="update-list"></div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn-sub" onclick="closeUpdateModal(false)">닫기</button>
+        <button type="button" class="modal-btn" onclick="closeUpdateModal(true)">확인 완료 (다시 안 띄움)</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
+    const LAW_SNAPSHOT_KEY = "fire_law_confirmed_snapshot_v1";
+    const UPDATE_ALERT_START_YMD = "2026-12-23";
     const REV_TAG_RE = /<(?:개정|신설|전문개정|제목개정)[^>]*>/g;
     const REV_TAG_ONLY_RE = /^<(?:개정|신설|전문개정|제목개정)[^>]*>$/;
 
@@ -485,10 +569,31 @@
       return new Date(d.getFullYear(), d.getMonth(), d.getDate());
     }
 
+    function getTodayKstYmd() {
+      const d = getTodayKstDate();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
     function parseYmd(str) {
       const m = String(str || "").match(/(20\d{2})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
       if (!m) return null;
       return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+
+    function getDateScore(str) {
+      const d = parseYmd(str);
+      return d ? d.getTime() : 0;
+    }
+
+    function compareByLatestDate(a, b) {
+      const pDiff = getDateScore(b.promulgationDate) - getDateScore(a.promulgationDate);
+      if (pDiff !== 0) return pDiff;
+      const eDiff = getDateScore(b.effectiveDate) - getDateScore(a.effectiveDate);
+      if (eDiff !== 0) return eDiff;
+      return String(a.title || "").localeCompare(String(b.title || ""), "ko");
     }
 
     function getEnforcementInfo(item) {
@@ -876,7 +981,6 @@
       const matchedOldForNew = new Array(newLines.length).fill(-1);
       const matchedNewForOld = new Array(oldLines.length).fill(-1);
 
-      // 0단계: 제목 줄(제4조(수원)) 등 완전 동일 줄 우선 매칭
       for (let j = 0; j < newLines.length; j++) {
         if (!newSimple[j]) continue;
         let bestIdx = -1;
@@ -898,7 +1002,6 @@
         }
       }
 
-      // 1단계: 본문 완전 일치(정규화 기준) 쌍 확정
       for (let j = 0; j < newLines.length; j++) {
         if (usedNew.has(j) || !newNorms[j]) continue;
         let bestIdx = -1;
@@ -923,7 +1026,6 @@
         }
       }
 
-      // 2단계: 남은 미매칭 줄끼리만 2-gram 유사도 전역 최고점 순으로 1:1 매칭
       const candidates = [];
       for (let j = 0; j < newLines.length; j++) {
         if (usedNew.has(j) || !newNorms[j]) continue;
@@ -955,7 +1057,6 @@
         usedNew.add(c.j);
       }
 
-      // 3단계: 개정 전(왼쪽) 원래 순서 0..m-1 유지
       const oldParts = [];
       let hasChanged = false;
       for (let i = 0; i < oldLines.length; i++) {
@@ -976,7 +1077,6 @@
         oldParts.push(res.o);
       }
 
-      // 4단계: 개정 후(오른쪽) 원래 순서 0..n-1 유지
       const newParts = [];
       for (let j = 0; j < newLines.length; j++) {
         const nLine = newLines[j];
@@ -1086,8 +1186,9 @@
         return true;
       });
 
-      if (state.sheet === "confirmed" && state.sortMode === "code") {
-        return [...filtered].sort(compareByCodePair);
+      if (state.sheet === "confirmed") {
+        if (state.sortMode === "code") return [...filtered].sort(compareByCodePair);
+        return [...filtered].sort(compareByLatestDate);
       }
       return filtered;
     }
@@ -1582,13 +1683,128 @@
     function setSearch(v) { state.search = v; render(); }
     function selectItem(uid) { state.selectedUid = uid; state.equipFilter = "전체"; render(); }
 
+    function buildConfirmedSnapshot(laws) {
+      const snap = {};
+      for (const item of laws) {
+        const key = String(item.id || item.title || "");
+        if (!key) continue;
+        snap[key] = {
+          p: item.promulgationDate || "",
+          e: item.effectiveDate || ""
+        };
+      }
+      return snap;
+    }
+
+    function saveConfirmedSnapshot() {
+      if (state.isDemo || !state.confirmedLaws.length) return;
+      try {
+        localStorage.setItem(LAW_SNAPSHOT_KEY, JSON.stringify(buildConfirmedSnapshot(state.confirmedLaws)));
+      } catch (e) {}
+    }
+
+    function checkAndShowUpdateModal() {
+      if (state.isDemo || !state.confirmedLaws.length) return;
+
+      // 2026-12-23(KST) 이전에는 팝업을 띄우지 않고 기준 스냅샷만 저장
+      if (getTodayKstYmd() < UPDATE_ALERT_START_YMD) {
+        saveConfirmedSnapshot();
+        return;
+      }
+
+      let prev = null;
+      try {
+        const raw = localStorage.getItem(LAW_SNAPSHOT_KEY);
+        if (raw) prev = JSON.parse(raw);
+      } catch (e) {}
+
+      // 기존 기록이 없는 첫 방문이면 현재 상태를 기준점으로만 저장
+      if (!prev || typeof prev !== "object" || !Object.keys(prev).length) {
+        saveConfirmedSnapshot();
+        return;
+      }
+
+      const updates = [];
+      for (const item of state.confirmedLaws) {
+        const key = String(item.id || item.title || "");
+        if (!key) continue;
+        const oldEntry = prev[key];
+        const curP = item.promulgationDate || "";
+        const curE = item.effectiveDate || "";
+        if (!oldEntry) {
+          updates.push({ kind: "신규", item });
+        } else if (oldEntry.p !== curP || oldEntry.e !== curE) {
+          updates.push({ kind: "개정", item, prevP: oldEntry.p, prevE: oldEntry.e });
+        }
+      }
+
+      if (!updates.length) return;
+
+      updates.sort((a, b) => compareByLatestDate(a.item, b.item));
+      document.getElementById("updateModalTitle").textContent = `확정 법령·기준 ${updates.length}건 업데이트`;
+      document.getElementById("updateModalSub").textContent =
+        updates.length >= 6
+          ? "목록이 많으면 아래에서 스크롤해 확인하고, 항목을 클릭하면 바로 이동합니다."
+          : "항목을 클릭하면 해당 법령 상세 화면으로 바로 이동합니다.";
+
+      document.getElementById("updateModalList").innerHTML = updates.map(u => {
+        const catInfo = getCategoryBadgeInfo(u.item);
+        const kindCls = u.kind === "신규" ? "b-upcoming" : "b-retro";
+        const codeTag = extractCodeTag(u.item);
+        const dateMeta = u.kind === "개정" && u.prevP && u.prevP !== (u.item.promulgationDate || "")
+          ? `공포일 ${escapeHtml(u.prevP)} → ${escapeHtml(u.item.promulgationDate || "-")} · 시행일 ${escapeHtml(u.item.effectiveDate || "-")}`
+          : `공포일 ${escapeHtml(u.item.promulgationDate || "-")} · 시행일 ${escapeHtml(u.item.effectiveDate || "-")}`;
+        return `
+          <button type="button" class="update-row" onclick="jumpToUpdatedLaw('${escapeHtml(u.item._uid)}')">
+            <div class="update-row-top">
+              <div class="item-badges">
+                <span class="badge ${kindCls}">${u.kind}</span>
+                <span class="badge ${catInfo.cls}">${escapeHtml(catInfo.label)}</span>
+              </div>
+              <span class="code-tag">${escapeHtml(codeTag)}</span>
+            </div>
+            <div class="update-row-title">${escapeHtml(u.item.title)}</div>
+            <div class="update-row-meta">${dateMeta}</div>
+          </button>
+        `;
+      }).join("");
+
+      document.getElementById("updateModal")?.classList.add("open");
+    }
+
+    function closeUpdateModal(markSeen) {
+      if (markSeen) saveConfirmedSnapshot();
+      document.getElementById("updateModal")?.classList.remove("open");
+    }
+
+    function jumpToUpdatedLaw(uid) {
+      document.getElementById("updateModal")?.classList.remove("open");
+      state.sheet = "confirmed";
+      state.category = "전체";
+      state.quickAnnex = null;
+      state.statusFilter = null;
+      state.equipFilter = "전체";
+      state.search = "";
+      const input = document.getElementById("searchInput");
+      if (input) input.value = "";
+      state.selectedUid = uid;
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
     function openNoticeModal() { document.getElementById("noticeModal")?.classList.add("open"); }
     function acknowledgeNotice() {
       try { localStorage.setItem(NOTICE_ACK_KEY, "1"); } catch (e) {}
+      saveConfirmedSnapshot();
       document.getElementById("noticeModal")?.classList.remove("open");
     }
     function maybeShowNoticeModal() {
-      try { if (localStorage.getItem(NOTICE_ACK_KEY) === "1") return; } catch (e) {}
+      try {
+        if (localStorage.getItem(NOTICE_ACK_KEY) === "1") {
+          checkAndShowUpdateModal();
+          return;
+        }
+      } catch (e) {}
       openNoticeModal();
     }
 
