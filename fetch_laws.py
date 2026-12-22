@@ -17,7 +17,7 @@ LAW_API_OC = os.environ.get("LAW_API_OC", "").strip()
 
 BASE_SEARCH_URL = "https://www.law.go.kr/DRF/lawSearch.do"
 BASE_SERVICE_URL = "https://www.law.go.kr/DRF/lawService.do"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.5)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; FireLawMonitor/2.6)"}
 KST = timezone(timedelta(hours=9))
 DATA_FILE = "data.json"
 MAX_ARCHIVE_ITEMS = 500
@@ -27,6 +27,11 @@ DETAIL_VER = 10  # 2000자 절단 캐시 갱신용 (변경 주변 추출 반영)
 DIFF_CONTEXT_LINES = 2
 DIFF_MAX_CELL_CHARS = 3500
 ADMPP_LOOKBACK_DAYS = 200
+
+BUILDING_LAW_TARGETS = [
+    ("건축물의 피난ㆍ방화구조 등의 기준에 관한 규칙", "피난·방화구조"),
+    ("건축물의 설비기준 등에 관한 규칙", "설비기준"),
+]
 
 _THREAD_LOCAL = threading.local()
 
@@ -114,7 +119,7 @@ def format_date(yyyymmdd: str) -> str:
 
 
 def norm_text(s: str | None) -> str:
-    return re.sub(r"\s+", "", (s or "")).lower()
+    return re.sub(r"[\sㆍ·]+", "", (s or "")).lower()
 
 
 def clean_text(text: str) -> str:
@@ -391,7 +396,6 @@ def extract_admrul_addendum_fallback(body_root: ET.Element) -> str:
 
 
 def extract_changed_neighborhood(old_body: str, new_body: str, context: int = DIFF_CONTEXT_LINES) -> tuple[str, str]:
-    """조문 전체를 자르지 않고, 구·신 라인 비교에서 변경된 구간과 주변 문맥만 추출."""
     old_lines = [ln.strip() for ln in clean_text(old_body).splitlines() if ln.strip()]
     new_lines = [ln.strip() for ln in clean_text(new_body).splitlines() if ln.strip()]
 
@@ -512,7 +516,6 @@ def build_direct_diffs(
             break
 
     return diffs
-
 
 
 def law_sort_key(it: ET.Element) -> tuple[str, str, int]:
@@ -1136,8 +1139,60 @@ def fetch_confirmed_laws(
         elif api_status == "OK":
             api_status = cat_err
 
-    log(f"[법제처 전체 완료] {len(results)}건 ({time.monotonic() - t_all:.1f}s)")
+    log(f"[법제처 소방 완료] {len(results)}건 ({time.monotonic() - t_all:.1f}s)")
     return results, api_status, ok_categories
+
+
+def fetch_building_laws(
+    existing_building: list[dict],
+    existing_archive: list[dict],
+) -> tuple[list[dict], set[str]]:
+    """건축 방화·설비 규칙 별도 수집 (오류 시 기존 소방/예고 시트에 영향 없음)."""
+    if not LAW_API_OC:
+        return [], set()
+
+    t0 = time.monotonic()
+    existing_history = existing_building + existing_archive
+    results: list[dict] = []
+    ok_cats: set[str] = set()
+
+    for q, cat in BUILDING_LAW_TARGETS:
+        try:
+            root, status = fetch_xml(BASE_SEARCH_URL, {
+                "OC": LAW_API_OC,
+                "target": "law",
+                "type": "XML",
+                "query": q,
+                "display": 20,
+                "sort": "efdes",
+            })
+            if root is None:
+                log(f"[건축법령 검색 실패] {q}: {status}")
+                continue
+
+            items = root.findall("law")
+            exact_matches = [it for it in items if norm_text(it.findtext("법령명한글")) == norm_text(q)]
+            chosen = max(exact_matches, key=law_sort_key) if exact_matches else (items[0] if items else None)
+            if chosen is None:
+                continue
+
+            mst = (chosen.findtext("법령일련번호") or "").strip()
+            name = chosen.findtext("법령명한글", q)
+            prev_mst, prev_eff = find_prev_law_mst(q, chosen, exact_matches, existing_history)
+            log(
+                f"[건축법령 선택] {q} | 후보 {len(items)}건(정확일치 {len(exact_matches)}건) "
+                f"→ MST={mst}, 시행={chosen.findtext('시행일자', '')} | 직전본={prev_mst or '없음'}"
+            )
+            if mst:
+                detail = fetch_law_detail(mst, name, cat, prev_mst, prev_eff)
+                if detail:
+                    results.append(detail)
+                    ok_cats.add(cat)
+        except Exception as e:
+            log(f"[건축법령 수집 예외 — 건너뜀] {q}: {e}")
+
+    log(f"[법제처 건축 완료] {len(results)}건 ({time.monotonic() - t0:.1f}s)")
+    return results, ok_cats
 
 
 def make_stable_draft_id(notice_type: str, title: str) -> str:
@@ -1631,11 +1686,14 @@ def merge_with_archive(
     existing: dict,
     new_confirmed: list[dict],
     ok_categories: set[str],
+    new_building: list[dict],
+    ok_building_cats: set[str],
     new_drafts: list[dict],
     ok_draft_types: set[str],
     today_str: str,
-) -> tuple[list[dict], list[dict], list[dict]]:
+) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
     prev_confirmed = existing.get("confirmedLaws") or []
+    prev_building = existing.get("buildingLaws") or []
     prev_drafts = existing.get("draftNotices") or []
     prev_archive = existing.get("archivedItems") or []
 
@@ -1653,6 +1711,20 @@ def merge_with_archive(
     else:
         final_confirmed = list(prev_confirmed)
 
+    final_building = list(new_building)
+    if new_building:
+        new_bldg_ids = {item["id"] for item in new_building}
+        new_bldg_titles = {norm_text(item.get("title")) for item in new_building}
+        for old_item in prev_building:
+            if (
+                old_item.get("category") not in ok_building_cats
+                and old_item.get("id") not in new_bldg_ids
+                and norm_text(old_item.get("title")) not in new_bldg_titles
+            ):
+                final_building.append(old_item)
+    else:
+        final_building = list(prev_building)
+
     final_drafts = list(new_drafts)
     for old_item in prev_drafts:
         if old_item.get("type") not in ok_draft_types and is_keepable_draft(old_item):
@@ -1661,13 +1733,14 @@ def merge_with_archive(
 
     prev_seen_map = {
         item.get("id"): item.get("firstSeenAt")
-        for item in (prev_confirmed + prev_drafts + prev_archive)
+        for item in (prev_confirmed + prev_building + prev_drafts + prev_archive)
         if item.get("id") and item.get("firstSeenAt")
     }
-    for item in final_confirmed + final_drafts:
+    for item in final_confirmed + final_building + final_drafts:
         item["firstSeenAt"] = prev_seen_map.get(item["id"], today_str)
 
     current_confirmed_ids = {item["id"] for item in final_confirmed}
+    current_building_ids = {item["id"] for item in final_building}
     current_draft_ids = {item["id"] for item in final_drafts}
     current_draft_titles = {item["title"] for item in final_drafts}
 
@@ -1682,6 +1755,17 @@ def merge_with_archive(
                 archived["originSheet"] = "법제처 확정"
                 archived["archivedAt"] = today_str
                 archived["archiveReason"] = "새 개정본 반영 또는 최신 목록 갱신으로 이동"
+                newly_archived.append(archived)
+
+    if new_building:
+        for old_item in prev_building:
+            if old_item.get("category") not in ok_building_cats:
+                continue
+            if old_item.get("id") not in current_building_ids:
+                archived = dict(old_item)
+                archived["originSheet"] = "건축 방화·설비"
+                archived["archivedAt"] = today_str
+                archived["archiveReason"] = "새 개정본 반영으로 이동"
                 newly_archived.append(archived)
 
     if ok_draft_types:
@@ -1709,6 +1793,8 @@ def merge_with_archive(
         item_title = item.get("title", "")
         if origin == "법제처 확정" and item_id in current_confirmed_ids:
             continue
+        if origin == "건축 방화·설비" and item_id in current_building_ids:
+            continue
         if origin == "입법센터 예고":
             if not is_keepable_draft(item):
                 continue
@@ -1721,7 +1807,7 @@ def merge_with_archive(
         merged_archive.append(item)
 
     merged_archive.sort(key=lambda x: x.get("archivedAt", ""), reverse=True)
-    return final_confirmed, final_drafts, merged_archive[:MAX_ARCHIVE_ITEMS]
+    return final_confirmed, final_building, final_drafts, merged_archive[:MAX_ARCHIVE_ITEMS]
 
 
 def main():
@@ -1729,20 +1815,37 @@ def main():
     now = now_kst()
     today_str = now.strftime("%Y.%m.%d")
     attempt_at_str = now.strftime("%Y.%m.%d %H:%M KST")
-    log("fetch_laws.py v2.5 시작")
+    log("fetch_laws.py v2.6 시작")
     existing = load_existing_data()
 
     new_confirmed, api_status, ok_categories = fetch_confirmed_laws(
         existing.get("confirmedLaws") or [],
         existing.get("archivedItems") or [],
     )
+
+    try:
+        new_building, ok_building_cats = fetch_building_laws(
+            existing.get("buildingLaws") or [],
+            existing.get("archivedItems") or [],
+        )
+    except Exception as e:
+        log(f"[건축법령 전체 예외 — 기존 유지] {e}")
+        new_building, ok_building_cats = [], set()
+
     new_drafts, ok_draft_types = fetch_opinion_notices(now)
 
-    final_confirmed, final_drafts, archived_items = merge_with_archive(
-        existing, new_confirmed, ok_categories, new_drafts, ok_draft_types, today_str
+    final_confirmed, final_building, final_drafts, archived_items = merge_with_archive(
+        existing,
+        new_confirmed,
+        ok_categories,
+        new_building,
+        ok_building_cats,
+        new_drafts,
+        ok_draft_types,
+        today_str,
     )
 
-    has_fresh_data = bool(new_confirmed) or bool(ok_draft_types)
+    has_fresh_data = bool(new_confirmed) or bool(new_building) or bool(ok_draft_types)
     display_updated_at = (
         attempt_at_str
         if has_fresh_data
@@ -1754,6 +1857,7 @@ def main():
         "lastAttemptAt": attempt_at_str,
         "apiStatus": api_status if new_confirmed else f"기존 데이터 유지 ({api_status})",
         "confirmedLaws": final_confirmed,
+        "buildingLaws": final_building,
         "draftNotices": final_drafts,
         "archivedItems": archived_items,
     }
@@ -1762,7 +1866,7 @@ def main():
 
     log(
         f"완료 | 총 {time.monotonic() - t_start:.1f}s | 기준시각: {display_updated_at} | 시도시각: {attempt_at_str} | "
-        f"상태: {payload['apiStatus']} | 확정: {len(final_confirmed)}건 | 예고: {len(final_drafts)}건 | 누적 아카이브: {len(archived_items)}건"
+        f"상태: {payload['apiStatus']} | 소방확정: {len(final_confirmed)}건 | 건축규칙: {len(final_building)}건 | 예고: {len(final_drafts)}건 | 누적 아카이브: {len(archived_items)}건"
     )
 
 
