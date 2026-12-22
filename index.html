@@ -450,6 +450,8 @@
 
   <script>
     const NOTICE_ACK_KEY = "fire_law_notice_ack_v1";
+    const REV_TAG_RE = /<(?:개정|신설|전문개정|제목개정)[^>]*>/g;
+    const REV_TAG_ONLY_RE = /^<(?:개정|신설|전문개정|제목개정)[^>]*>$/;
 
     const FALLBACK_DATA = {
       updatedAt: "미리보기 · 샘플 데이터",
@@ -532,6 +534,32 @@
         .replace(/<img\b[^>]*>\s*<\/img>|<img\b[^>]*\/?>/gi, " [표·수식 이미지 — 상단 원문 보기에서 확인] ")
         .replace(/<br\s*\/?>/gi, "\n")
         .replace(/<\/?(?:p|div|span|font|b|strong|em|i|u|sup|sub)\b[^>]*>/gi, "");
+    }
+
+    function normalizeSimple(str) {
+      return stripRawTags(str)
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function extractRevTags(text) {
+      const set = new Set();
+      const matches = stripRawTags(text || "").match(REV_TAG_RE) || [];
+      for (const m of matches) {
+        set.add(m.replace(/\s+/g, " ").trim());
+      }
+      return set;
+    }
+
+    function stripSharedRevTags(line, sharedTags) {
+      if (!sharedTags || !sharedTags.size) return normalizeSimple(line);
+      return normalizeSimple(
+        stripRawTags(line).replace(REV_TAG_RE, m => {
+          const norm = m.replace(/\s+/g, " ").trim();
+          return sharedTags.has(norm) ? "" : m;
+        })
+      );
     }
 
     function extractCodeTag(item) {
@@ -629,7 +657,7 @@
     function splitClauseLines(text) {
       const cleaned = stripRawTags(text);
       const tokens = [];
-      const protectedText = cleaned.replace(/<(?:신설|개정)[^>]*>|20\d{2}\.\s*\d{1,2}\.\s*\d{1,2}\./g, m => {
+      const protectedText = cleaned.replace(/<(?:신설|개정|전문개정|제목개정)[^>]*>|20\d{2}\.\s*\d{1,2}\.\s*\d{1,2}\./g, m => {
         const key = `__PROT_${tokens.length}__`;
         tokens.push(m);
         return key;
@@ -655,6 +683,7 @@
 
     function normalizeClauseForSim(line) {
       return String(line || "")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
         .replace(/<[^>]+>/g, "")
         .replace(/^(?:제\s*\d+\s*조(?:\s*의\s*\d+)?(?:\([^)]*\))?\s*)?(?:[①-⑳]|\d+(?:\s*의\s*\d+)?\.|\d+\)|\([가-힣\d]+\)|[가-힣]\.)\s*/g, "")
         .replace(/\s+/g, "")
@@ -696,7 +725,6 @@
       const a = oLine.split(/(\s+)/);
       const b = nLine.split(/(\s+)/);
 
-      // 공통 접두·접미 토큰을 먼저 분리해 긴 문장에서도 오표시를 방지
       let prefix = 0;
       while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) {
         prefix++;
@@ -754,10 +782,19 @@
       return { o: preHtml + o + sufHtml, n: preHtml + nn + sufHtml };
     }
 
-    function diffLineWithMarker(oLine, nLine) {
-      const oClean = stripRawTags(oLine).replace(/\s+/g, " ").trim();
-      const nClean = stripRawTags(nLine).replace(/\s+/g, " ").trim();
+    function diffLineWithMarker(oLine, nLine, sharedRevTags) {
+      const oClean = normalizeSimple(oLine);
+      const nClean = normalizeSimple(nLine);
       if (oClean === nClean) {
+        return {
+          changed: false,
+          o: `<span class="muted-line">${escapeHtml(oLine)}</span>`,
+          n: `<span class="muted-line">${escapeHtml(nLine)}</span>`
+        };
+      }
+
+      // 양쪽 모두 존재하는 <개정 ...> 태그가 줄 위치만 바뀐 경우 변경으로 보지 않음
+      if (sharedRevTags && sharedRevTags.size && stripSharedRevTags(oLine, sharedRevTags) === stripSharedRevTags(nLine, sharedRevTags)) {
         return {
           changed: false,
           o: `<span class="muted-line">${escapeHtml(oLine)}</span>`,
@@ -768,14 +805,13 @@
       const oPart = splitMarkerAndBody(oLine);
       const nPart = splitMarkerAndBody(nLine);
 
-      // 양쪽 모두 항·호·목 번호가 있으면 번호와 본문을 분리 비교
       if (oPart.marker && nPart.marker) {
         const markerSame = oPart.marker.replace(/\s+/g, "") === nPart.marker.replace(/\s+/g, "");
         const oMarkerHtml = markerSame ? escapeHtml(oPart.marker) : `<span class="del">${escapeHtml(oPart.marker)}</span>`;
         const nMarkerHtml = markerSame ? escapeHtml(nPart.marker) : `<span class="ins">${escapeHtml(nPart.marker)}</span>`;
 
-        const oBodyTrim = oPart.body.replace(/\s+/g, " ").trim();
-        const nBodyTrim = nPart.body.replace(/\s+/g, " ").trim();
+        const oBodyTrim = stripSharedRevTags(oPart.body, sharedRevTags);
+        const nBodyTrim = stripSharedRevTags(nPart.body, sharedRevTags);
 
         if (oBodyTrim === nBodyTrim) {
           if (markerSame) {
@@ -825,19 +861,47 @@
 
       const oldLines = splitClauseLines(oldText);
       const newLines = splitClauseLines(newText);
+      const oldSimple = oldLines.map(l => normalizeSimple(l));
+      const newSimple = newLines.map(l => normalizeSimple(l));
       const oldNorms = oldLines.map(l => normalizeClauseForSim(l));
       const newNorms = newLines.map(l => normalizeClauseForSim(l));
       const oldMarkers = oldLines.map(l => extractClauseMarker(l));
       const newMarkers = newLines.map(l => extractClauseMarker(l));
+
+      const oldRevTags = extractRevTags(oldText);
+      const newRevTags = extractRevTags(newText);
+      const sharedRevTags = new Set([...oldRevTags].filter(t => newRevTags.has(t)));
 
       const usedOld = new Set();
       const usedNew = new Set();
       const matchedOldForNew = new Array(newLines.length).fill(-1);
       const matchedNewForOld = new Array(oldLines.length).fill(-1);
 
-      // 1단계: 본문 완전 일치(정규화 기준) 쌍을 먼저 전부 확정해 신설 항의 가로채기 방지
+      // 0단계: 제목 줄(제4조(수원)) 등 완전 동일 줄 우선 매칭
       for (let j = 0; j < newLines.length; j++) {
-        if (!newNorms[j]) continue;
+        if (!newSimple[j]) continue;
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < oldLines.length; i++) {
+          if (usedOld.has(i) || !oldSimple[i]) continue;
+          if (oldSimple[i] !== newSimple[j]) continue;
+          const dist = Math.abs(i - j);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx !== -1) {
+          matchedOldForNew[j] = bestIdx;
+          matchedNewForOld[bestIdx] = j;
+          usedOld.add(bestIdx);
+          usedNew.add(j);
+        }
+      }
+
+      // 1단계: 본문 완전 일치(정규화 기준) 쌍 확정
+      for (let j = 0; j < newLines.length; j++) {
+        if (usedNew.has(j) || !newNorms[j]) continue;
         let bestIdx = -1;
         let bestDist = Infinity;
 
@@ -899,11 +963,16 @@
         const oLine = oldLines[i];
         const j = matchedNewForOld[i];
         if (j === -1) {
-          hasChanged = true;
-          oldParts.push(`<span class="del">${escapeHtml(oLine)}</span>`);
+          const simp = oldSimple[i];
+          if (REV_TAG_ONLY_RE.test(simp) && sharedRevTags.has(simp)) {
+            oldParts.push(`<span class="muted-line">${escapeHtml(oLine)}</span>`);
+          } else {
+            hasChanged = true;
+            oldParts.push(`<span class="del">${escapeHtml(oLine)}</span>`);
+          }
           continue;
         }
-        const res = diffLineWithMarker(oLine, newLines[j]);
+        const res = diffLineWithMarker(oLine, newLines[j], sharedRevTags);
         if (res.changed) hasChanged = true;
         oldParts.push(res.o);
       }
@@ -914,11 +983,16 @@
         const nLine = newLines[j];
         const i = matchedOldForNew[j];
         if (i === -1) {
-          hasChanged = true;
-          newParts.push(`<span class="ins">${escapeHtml(nLine)}</span>`);
+          const simp = newSimple[j];
+          if (REV_TAG_ONLY_RE.test(simp) && sharedRevTags.has(simp)) {
+            newParts.push(`<span class="muted-line">${escapeHtml(nLine)}</span>`);
+          } else {
+            hasChanged = true;
+            newParts.push(`<span class="ins">${escapeHtml(nLine)}</span>`);
+          }
           continue;
         }
-        const res = diffLineWithMarker(oldLines[i], nLine);
+        const res = diffLineWithMarker(oldLines[i], nLine, sharedRevTags);
         if (res.changed) hasChanged = true;
         newParts.push(res.n);
       }
