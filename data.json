@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026.12.23 08:03 KST",
-  "lastAttemptAt": "2026.12.23 10:42 KST",
-  "apiStatus": "기존 데이터 유지 (HTTPSConnectionPool(host='www.law.go.kr', port=443): Max retries exceeded with url: /DRF/lawSearch.do?OC=dirhd21&target=law&type=XML&query=%EC%86%8C%EB%B0%A9%EC%8B%9C%EC%84%A4%EA%B3%B5%EC%82%AC%EC%97%85%EB%B2%95+%EC%8B%9C%ED%96%89%EA%B7%9C%EC%B9%99&display=20&sort=efdes (Caused by ConnectTimeoutError(<HTTPSConnection(host='www.law.go.kr', port=443) at 0x7fa6da544810>, 'Connection to www.law.go.kr timed out. (connect timeout=6)')))",
+  "updatedAt": "2026.12.23 13:55 KST",
+  "lastAttemptAt": "2026.12.23 13:55 KST",
+  "apiStatus": "OK",
   "confirmedLaws": [
     {
       "id": "law-290451",
@@ -3961,7 +3961,44 @@
       "period": "2026. 12. 22. ~2027. 2. 1.",
       "status": "의견수렴중",
       "summary": "가. 긴급구조활동 종료 결정·통보 방식의 표준화(안 제15조의3 신설)\n-「재난 및 안전관리 기본법」 제52조제10항에 따른 긴급구조활동 종료 절차의 일관된 이행을 위하여 종료 결정 및 통보 방식을 표준화할 필요가 있으므로, 긴급구조활동 종료 결정 및 통보는 별지 제6호서식에 따르도록 함.\n나. 긴급구조활동 종료 결정·통보서 마련(안 별지 제6호서식 신설)\n- 긴급구조활동 종료 경위와 시점을 관계기관이 명확히 확인할 수 있도록 할 필요가 있으므로, 재난사고 개요, 주요 조치 사항, 협의 기관, 종료 일시 및 사유 등을 기재하는 긴급구조활동 종료 결정ㆍ통보서의 서식을 마련함.",
-      "attachments": [],
+      "attachments": [
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 긴급구조대응활동 및 현장지휘에 관한 규칙 일부개정령(안).hwpx 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11338610/ZQ4O85JXRY3GMO0XTP06",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 긴급구조대응활동 및 현장지휘에 관한 규칙 일부개정령(안).pdf 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11338634/Y0R3LG3KDLLDWA5UJ3A0",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 긴급구조대응활동 및 현장지휘에 관한 규칙 일부개정령(안).hwpx 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11338438/R0A3X2T2W0MZ76S4WCYV",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 긴급구조대응활동 및 현장지휘에 관한 규칙 일부개정령(안).pdf 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11338440/8YT6YBRNXPLOJRB720I9",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 긴급구조대응활동 및 현장지휘에 관한 규칙 일부개정령(안).hwpx 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11338640/FZ61CU6UUHC0MGWFM53G",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 긴급구조대응활동 및 현장지휘에 관한 규칙 일부개정령(안).pdf 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11338642/8G17T1XTMBUARYPTZYCE",
+          "viewUrl": "",
+          "isComparison": false
+        }
+      ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/90054",
       "filterVer": 4,
       "firstSeenAt": "2026.12.22"
@@ -3974,7 +4011,44 @@
       "period": "2026. 12. 14. ~2027. 1. 25.",
       "status": "의견수렴중",
       "summary": "가. 법률상 명칭과 일치하도록 ‘종합상황실’을 ‘119종합상황실’로 통일하고 인용조문 정비(안 제2조, 제3조)\n1) 「소방기본법」 제4조에 따른 ‘119종합상황실’로 명칭 통일\n2) 위임근거를 법 제4조제2항에서 제4조제3항으로 정비(’24.1.30. 법 개정으로 제2항에 경찰공무원 배치 조항이 신설되어 위임조항이 제3항으로 이동)\n나. 119종합상황실의 배치인력 및 장비 기준 정비(안 제2조제2항)\n1) (현행) 전산ㆍ통신요원 배치, 유ㆍ무선통신시설 구비\n(개정) 상황관리ㆍ정보통신 및 전산업무 담당인력 배치, 유ㆍ무선통신시설ㆍ정보시스템 및 상황관리장비 구비\n다. 119종합상황실의 업무와 실장의 책무를 구분하고, 재난현장 ‘지휘’를 ‘현장지휘 지원’으로 명확화(안 제3조제1항ㆍ제2항)\n1) (현행) 상황실장이 “재난상황이 발생한 현장에 대한 지휘”를 하도록 규정 → 현장지휘관(긴급구조통제단장 등)과 지휘권 혼선 우려\n(개정) 119종합상황실의 업무를 신고접수, 상황판단, 출동지령ㆍ소방력 동원, 전파ㆍ보고ㆍ공동대응, 현장지휘관에 대한 정보 제공 및 지원, 지속적 상황관리로 규정하고, 상황실장은 이를 총괄하도록 책무 신설",
-      "attachments": [],
+      "attachments": [
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 소방기본법 시행규칙 일부개정령(안).hwpx 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11308962/VESLFBIB2XMEJ2KXFYZC",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 소방기본법 시행규칙 일부개정령(안).pdf 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11308954/J36I4PRCBVF84S1Y6QCM",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방기본법 시행규칙 일부개정령(안).hwpx 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11308952/7O5GKXPFABHLDLJEIVZY",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방기본법 시행규칙 일부개정령(안).pdf 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11308900/CL1U9M9FOQBPCKNQMNTZ",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 소방기본법 시행규칙 일부개정령(안).hwpx 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11308956/3AKO23QJ5QNS58C3C25X",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 소방기본법 시행규칙 일부개정령(안).pdf 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11308960/ETEQHUR00YQ2OTLXT86E",
+          "viewUrl": "",
+          "isComparison": false
+        }
+      ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/89908?cptOfiOrgCd=1661000",
       "filterVer": 4,
       "firstSeenAt": "2026.12.18"
@@ -4000,7 +4074,32 @@
       "period": "2026. 12. 3. ~2027. 1. 20.",
       "status": "의견수렴중",
       "summary": "가. 이동식 탱크 등의 정의 신설(안 제2조제6의2호, 제7의3호 및 제8호)\n선박이나 차량에 적재하도록 설계된 이동식 탱크(Portable tank)와 강화플라스틱(FRP)으로 제작된 이동식 탱크의 정의 신설\n나. 위험물 명세서 세부 표시 정보 추가(안 제16조제9항, 제10항 및 제11항)\n손상·결함이 있거나 처분·재활용 목적의 리튬 셀 또는 배터리, 용융 상태의 위험물 및 안정화·온도 처리를 거친 위험물 등에 대한 정보 표시\n다. 배터리 시험요약서 제공 의무 신설(안 제16조의2)\n소듐·리튬이온 셀·배터리 제조·판매자의 IMDG Code에 따른 시험요약서 제공 의무화를 통해 안전한 배터리 운송 체계 확립\n라. 위험물 충전·배출 등 제한을 통한 안전사고 예방(안 제24조제3항 및 제4항)\n선내 위험물 용기, 탱크컨테이너 등에 위험물 충전·배출 및 컨테이너 내 수납된 화물에 훈증제 사용 등 금지\n마. 위험물 컨테이너의 표시 및 명세서 기재사항의 명확화(안 제33조제1항, 제34조제7항)\n위험물 컨테이너의 표찰 및 품명 표시 기준 명시, 위험물을 액화한 냉동 컨테이너의 압력유지기간 만료일을 기재",
-      "attachments": [],
+      "attachments": [
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 위험물 선박운송 및 저장규칙 일부개정령(안).hwpx 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11277222/JROR4YZBAWCJV4TKXJZB",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 위험물 선박운송 및 저장규칙 일부개정령(안).hwpx 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11277218/TD9VTPRM0BQPPR257OSZ",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 위험물 선박운송 및 저장규칙 일부개정령(안).pdf 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11277220/1UZB7DJEOUG30E85GD1A",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 위험물 선박운송 및 저장규칙 일부개정령(안).hwpx 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11277188/7EKS8EMG9Z3DTDHA53HO",
+          "viewUrl": "",
+          "isComparison": false
+        }
+      ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/89760?lsNm=%EC%9C%84%ED%97%98%EB%AC%BC",
       "filterVer": 4,
       "firstSeenAt": "2026.12.18"
@@ -4199,7 +4298,32 @@
       "period": "2026. 11. 23. ~2027. 1. 4.",
       "status": "의견수렴중",
       "summary": "가. 응급환자 인계 대상 현실화(안 제18조제2항)\n- 구급대원이 응급환자를 의료기관에 인계하는 경우 환자 인계 및 구급활동일지의 서명·제출 대상을 현행 “의사”에서 「응급의료에 관한 법률」에 따른 “응급의료종사자”로 확대함.\n나. 구조·구급증명서 등의 전자발급 근거 마련(안 제19조)\n- 구조·구급증명서 및 구급활동일지 사본을 전자문서로 발급할 수 있도록 근거를 마련함.\n- 구급활동일지에는 환자의 상태 및 응급처치 내용 등 상세한 개인정보가 포함되는 점을 고려하여, 구급활동일지 사본의 신청대상을 구조·구급자 본인 또는 보호자로 명확히 함.\n다. 전자발급 및 구급활동 정보관리를 위한 관련 서식 정비(안 별지 제5호 및 제7호서식)\n- 구조·구급 관련 서류의 전자발급 시 정확한 본인 식별 및 정보시스템 연계가 가능하도록 구급활동일지 및 구조·구급증명 신청서에 주민등록번호 등 필요한 식별정보를 반영함.\n- 의료기관의 환자 수용 여부 등을 명확히 기록·관리할 수 있도록 구급활동일지 관련 항목을 정비하여 구급활동 정보의 체계적인 관리·분석 기반을 마련함.",
-      "attachments": [],
+      "attachments": [
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 119구조·구급에 관한 법률 시행규칙 일부개정령(안).hwpx 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11242480/VOB1T1K6CXUB8QQDDKMW",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 119구조·구급에 관한 법률 시행규칙 일부개정령(안).hwpx 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11242476/C6TKC7GPUJ6R3NKVG5OP",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 119구조·구급에 관한 법률 시행규칙 일부개정령(안).pdf 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11242478/VGKMYRM1HE2C8Y9JE5RJ",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 119구조·구급에 관한 법률 시행규칙 일부개정령(안).hwpx 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11242428/WJ4WHR4AL7MPL8050377",
+          "viewUrl": "",
+          "isComparison": false
+        }
+      ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/89552?cptOfiOrgCd=1661000",
       "filterVer": 4,
       "firstSeenAt": "2026.12.18"
