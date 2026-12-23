@@ -1421,10 +1421,15 @@ def fetch_notice_detail(url: str) -> tuple[str, list[dict]]:
 
         for btn in soup.find_all(["button", "a"]):
             onclick = (btn.get("onclick") or "").strip()
-            name = btn.get_text(" ", strip=True)
-            if not name or len(name) > 160:
+            raw_name = btn.get_text(" ", strip=True)
+            if not raw_name or len(raw_name) > 180:
                 continue
-            if any(skip in name for skip in ("바로보기", "미리보기", "다운로드")):
+            if any(skip in raw_name for skip in ("바로보기", "미리보기")):
+                continue
+
+            # 숨은 '다운로드' 텍스트만 제거하고 실제 파일명 유지
+            name = re.sub(r"\s*다운로드\s*", " ", raw_name).strip()
+            if not name:
                 continue
 
             m_dl = re.search(r"fnDownload\s*\(\s*['\"]?(\d+)['\"]?\s*,\s*['\"]([^'\"]+)['\"]", onclick)
