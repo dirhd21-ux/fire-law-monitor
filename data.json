@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026.12.30 10:19 KST",
-  "lastAttemptAt": "2026.12.30 10:19 KST",
+  "updatedAt": "2026.12.31 08:06 KST",
+  "lastAttemptAt": "2026.12.31 08:06 KST",
   "apiStatus": "OK",
   "confirmedLaws": [
     {
@@ -1578,6 +1578,39 @@
       "sourceUrl": "https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000290698",
       "detailVer": 10,
       "firstSeenAt": "2026.12.30"
+    },
+    {
+      "id": "admrul-2100000290944",
+      "category": "NFTC",
+      "title": "무선통신보조설비의 화재안전기술기준(NFTC 505)",
+      "revType": "일부개정",
+      "annexTags": [],
+      "annexLinks": [],
+      "promulgationDate": "2026.12.24",
+      "effectiveDate": "2026.12.24",
+      "applyType": "즉시적용",
+      "reason": "◇ 제ㆍ개정 이유\n\n  사용자의 선택 폭 확대 및 내화케이블의 동축케이블 사용을 허용하기 위해 관련 기준을 개선하고자 함.\n\n◇ 주요내용\n\n  가. 누설동축케이블 및 동축케이블의 난연성능을 난연성 또는 이와 동등 이상의 것으로 개정함(2.2.1.3)",
+      "diffs": [
+        {
+          "article": "1.3.1 이 기준은 2026년 12월 24일부터 시행한다. <개정 2026.12.24.>",
+          "equipGroup": "기타",
+          "old": "1.3.1 이 기준은 2022년 12월 1일부터 시행한다.",
+          "new": "1.3.1 이 기준은 2026년 12월 24일부터 시행한다. <개정 2026.12.24.>"
+        },
+        {
+          "article": "2.2.1.3 누설동축케이블 및 동축케이블은 난연성 또는 이와 동등 이상의 것으로서 습기 등의 환경조건에 따",
+          "equipGroup": "소화활동·피난설비",
+          "old": "2.2.1.3 누설동축케이블 및 동축케이블은 불연 또는 난연성의 것으로서 습기 등의 환경조건에 따라 전기의 특성이 변질되지 않는 것으로 하고, 노출하여 설치한 경우에는 피난 및 통행에 장애가 없도록 할 것",
+          "new": "2.2.1.3 누설동축케이블 및 동축케이블은 난연성 또는 이와 동등 이상의 것으로서 습기 등의 환경조건에 따라 전기의 특성이 변질되지 않는 것으로 하고, 노출하여 설치한 경우에는 피난 및 통행에 장애가 없도록 할 것 <개정 2026. 12. 24.>"
+        }
+      ],
+      "diffSource": "directCompare",
+      "prevSeq": "2100000216276",
+      "prevVersion": "2022.12.01",
+      "addendum": "1.3 기준의 시행\n1.3.1 이 기준은 2026년 12월 24일부터 시행한다. <개정 2026.12.24.>",
+      "sourceUrl": "https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000290944",
+      "detailVer": 10,
+      "firstSeenAt": "2026.12.31"
     },
     {
       "id": "admrul-2100000286790",
@@ -3728,26 +3761,6 @@
       "firstSeenAt": "2026.12.19"
     },
     {
-      "id": "admrul-2100000216276",
-      "category": "NFTC",
-      "title": "무선통신보조설비의 화재안전기술기준(NFTC 505)",
-      "revType": "제정",
-      "annexTags": [],
-      "annexLinks": [],
-      "promulgationDate": "2022.12.01",
-      "effectiveDate": "2022.12.01",
-      "applyType": "즉시적용",
-      "reason": "◇ 제ㆍ개정 이유\n\n  「화재예방, 소방시설 설치ㆍ유지 및 안전관리에 관한 법률」이 「소방시설 설치ㆍ유지 및 안전관리에 관한 법률」로 전부개정되어 2022년 12월 1일 시행됨에 따라 ‘화재안전기술기준’을 마련하기 위하여 제정함\n\n◇ 주요내용\n\n  가. 제정되는 ‘화재안전기술기준’의 적용범위, 효력 및 시행일 등을 정함(안 제1호 일반사항)\n\n  나. 현행 ‘화재안전기준’에서 전부개정된 ‘화재안전성능기준’을 충족하는 상세한 규격, 특정한 수치 및 시험방법 등에 관한 기준을 ‘화재안전기술기준’으로 정함(안 제2호 기술기준)",
-      "diffs": [],
-      "diffSource": "none",
-      "prevSeq": "",
-      "prevVersion": "",
-      "addendum": "1.3 기준의 시행\n1.3.1 이 기준은 2022년 12월 1일부터 시행한다.",
-      "sourceUrl": "https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000216276",
-      "detailVer": 10,
-      "firstSeenAt": "2026.12.19"
-    },
-    {
       "id": "admrul-2100000216263",
       "category": "NFTC",
       "title": "누전경보기의 화재안전기술기준(NFTC 205)",
@@ -4029,7 +4042,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/48036?announceType=TYPE6&mappingAdmRulSeq=2000000334212&edYd=20261230&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/48036?announceType=TYPE6&mappingAdmRulSeq=2000000334212&edYd=20261231&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.29"
     },
@@ -4079,7 +4092,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/90158?pageIndex=2",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/90158?cptOfiOrgCd=1661000",
       "filterVer": 4,
       "firstSeenAt": "2026.12.25"
     },
@@ -4192,7 +4205,7 @@
       "status": "예고종료",
       "summary": "가. 누설동축케이블 및 동축케이블의 난연성능을 난연성 또는 이와 동등 이상의 것으로 개정함.(2.2.1.3)",
       "attachments": [],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47926?announceType=TYPE6&mappingAdmRulSeq=2000000333670&edYd=20261230&asndOfiNm=국립소방연구원&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47926?announceType=TYPE6&mappingAdmRulSeq=2000000333670&edYd=20261231&asndOfiNm=국립소방연구원&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4256,7 +4269,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47810?announceType=TYPE6&mappingAdmRulSeq=2000000333246&edYd=20261230&asndOfiNm=국립소방연구원&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47810?announceType=TYPE6&mappingAdmRulSeq=2000000333246&edYd=20261231&asndOfiNm=국립소방연구원&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4276,7 +4289,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47796?announceType=TYPE6&mappingAdmRulSeq=2000000333144&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47796?announceType=TYPE6&mappingAdmRulSeq=2000000333144&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4296,7 +4309,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47794?announceType=TYPE6&mappingAdmRulSeq=2000000333142&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47794?announceType=TYPE6&mappingAdmRulSeq=2000000333142&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4316,7 +4329,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47792?announceType=TYPE6&mappingAdmRulSeq=2000000333140&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47792?announceType=TYPE6&mappingAdmRulSeq=2000000333140&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4336,7 +4349,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47790?announceType=TYPE6&mappingAdmRulSeq=2000000333138&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47790?announceType=TYPE6&mappingAdmRulSeq=2000000333138&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4356,7 +4369,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47788?announceType=TYPE6&mappingAdmRulSeq=2000000333136&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47788?announceType=TYPE6&mappingAdmRulSeq=2000000333136&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4376,7 +4389,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47786?announceType=TYPE6&mappingAdmRulSeq=2000000333128&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47786?announceType=TYPE6&mappingAdmRulSeq=2000000333128&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4396,7 +4409,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47784?announceType=TYPE6&mappingAdmRulSeq=2000000333126&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47784?announceType=TYPE6&mappingAdmRulSeq=2000000333126&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4416,7 +4429,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47746?announceType=TYPE6&mappingAdmRulSeq=2000000333094&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47746?announceType=TYPE6&mappingAdmRulSeq=2000000333094&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4474,7 +4487,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47710?announceType=TYPE6&mappingAdmRulSeq=2000000332790&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47710?announceType=TYPE6&mappingAdmRulSeq=2000000332790&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4494,7 +4507,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47696?announceType=TYPE6&mappingAdmRulSeq=2000000332818&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47696?announceType=TYPE6&mappingAdmRulSeq=2000000332818&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4520,7 +4533,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47620?announceType=TYPE6&mappingAdmRulSeq=2000000332374&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47620?announceType=TYPE6&mappingAdmRulSeq=2000000332374&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4552,7 +4565,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47512?announceType=TYPE6&mappingAdmRulSeq=2000000331770&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47512?announceType=TYPE6&mappingAdmRulSeq=2000000331770&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4578,7 +4591,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47510?announceType=TYPE6&mappingAdmRulSeq=2000000331768&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47510?announceType=TYPE6&mappingAdmRulSeq=2000000331768&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4604,7 +4617,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47508?announceType=TYPE6&mappingAdmRulSeq=2000000331766&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47508?announceType=TYPE6&mappingAdmRulSeq=2000000331766&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4636,7 +4649,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47506?announceType=TYPE6&mappingAdmRulSeq=2000000331786&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47506?announceType=TYPE6&mappingAdmRulSeq=2000000331786&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4662,7 +4675,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47504?announceType=TYPE6&mappingAdmRulSeq=2000000331784&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47504?announceType=TYPE6&mappingAdmRulSeq=2000000331784&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4682,7 +4695,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47288?announceType=TYPE6&mappingAdmRulSeq=2000000330234&edYd=20261230&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47288?announceType=TYPE6&mappingAdmRulSeq=2000000330234&edYd=20261231&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4720,7 +4733,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47222?announceType=TYPE6&mappingAdmRulSeq=2000000329930&edYd=20261230&pageIndex=2&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47222?announceType=TYPE6&mappingAdmRulSeq=2000000329930&edYd=20261231&pageIndex=2&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4740,7 +4753,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47128?announceType=TYPE6&mappingAdmRulSeq=2000000329630&edYd=20261230&pageIndex=2&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47128?announceType=TYPE6&mappingAdmRulSeq=2000000329630&edYd=20261231&pageIndex=2&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4753,7 +4766,7 @@
       "status": "예고종료",
       "summary": "가. 이전 심의에서 ‘불채택’된 기술·제품에 대하여, 제한 없이 반복 신청 가능하여 운영의 효율성을 저하시키고 있어 신청한 기술·제품과 관련하여 수사가 진행 중이거나 소송이 진행중인 경우 신청서의 연기 및 동일한 내용으로 반복 신청한 경우 반려 가능을 신설함(안 제8조)\n나. 중복되는 검토 과정을 운영 효율화를 위하여 ‘사전검토’를 삭제하며 관련 조문 개정 (안 제9조, 제16조, 제18조)\n다. 심의위원의 위원수가 과도하여 운영의 효율성을 저하시키고 있어 제5호에 해당하는 자를 1/2 이상으로 구성한다는 내용을 ‘3명 이상으로 구성한다’로 변경함(안 제11조)\n라. 연구원장은 심의위원회에 간사를 두며, 간사는 연구원의 담당 공무원으로 한정되어 있는 것을 운영 효율화를 위하여 ‘담당 직원’을 간사로 한다고 변경함(안 제11조)",
       "attachments": [],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47164?announceType=TYPE6&mappingAdmRulSeq=2000000329382&edYd=20261230&pageIndex=2&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47164?announceType=TYPE6&mappingAdmRulSeq=2000000329382&edYd=20261231&pageIndex=2&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4773,7 +4786,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47054?announceType=TYPE6&mappingAdmRulSeq=2000000329212&edYd=20261230&pageIndex=2&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47054?announceType=TYPE6&mappingAdmRulSeq=2000000329212&edYd=20261231&pageIndex=2&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4793,7 +4806,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47052?announceType=TYPE6&mappingAdmRulSeq=2000000329210&edYd=20261230&pageIndex=2&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/47052?announceType=TYPE6&mappingAdmRulSeq=2000000329210&edYd=20261231&pageIndex=2&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4813,7 +4826,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46944?announceType=TYPE6&mappingAdmRulSeq=2000000328670&edYd=20261230&pageIndex=2&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46944?announceType=TYPE6&mappingAdmRulSeq=2000000328670&edYd=20261231&pageIndex=2&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4839,7 +4852,7 @@
           "isComparison": false
         }
       ],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46916?announceType=TYPE6&mappingAdmRulSeq=2000000328450&edYd=20261230&pageIndex=2&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46916?announceType=TYPE6&mappingAdmRulSeq=2000000328450&edYd=20261231&pageIndex=2&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     },
@@ -4852,12 +4865,35 @@
       "status": "예고종료",
       "summary": "가. 이전 심의에서 ‘불채택’된 기술·제품에 대하여, 제한 없이 반복 신청 가능하여 운영의 효율성을 저하시키고 있어 신청한 기술·제품과 관련하여 수사가 진행 중이거나 소송이 진행중인 경우 신청서의 연기 및 동일한 내용으로 반복 신청한 경우 반려 가능을 신설함(안 제8조)\n나. 중복되는 검토 과정을 운영 효율화를 위하여 ‘사전검토’를 삭제함 (안 제9조)\n다. 심의위원의 위원수가 과도하여 운영의 효율성을 저하시키고 있어 제5호에 해당하는 자를 1/2 이상으로 구성한다는 내용을 ‘3명 이상으로 구성한다’로 변경함(안 제11조)\n라. 연구원장은 심의위원회에 간사를 두며, 간사는 연구원의 담당 공무원으로 한정되어 있는 것을 운영 효율화를 위하여 ‘담당 직원’을 간사로 한다고 변경함(안 제11조)",
       "attachments": [],
-      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46890?announceType=TYPE6&mappingAdmRulSeq=2000000328252&edYd=20261230&pageIndex=2&asndOfiNm=소방청&stYd=20260613",
+      "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/admpp/46890?announceType=TYPE6&mappingAdmRulSeq=2000000328252&edYd=20261231&pageIndex=2&asndOfiNm=소방청&stYd=20260614",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19"
     }
   ],
   "archivedItems": [
+    {
+      "id": "admrul-2100000216276",
+      "category": "NFTC",
+      "title": "무선통신보조설비의 화재안전기술기준(NFTC 505)",
+      "revType": "제정",
+      "annexTags": [],
+      "annexLinks": [],
+      "promulgationDate": "2022.12.01",
+      "effectiveDate": "2022.12.01",
+      "applyType": "즉시적용",
+      "reason": "◇ 제ㆍ개정 이유\n\n  「화재예방, 소방시설 설치ㆍ유지 및 안전관리에 관한 법률」이 「소방시설 설치ㆍ유지 및 안전관리에 관한 법률」로 전부개정되어 2022년 12월 1일 시행됨에 따라 ‘화재안전기술기준’을 마련하기 위하여 제정함\n\n◇ 주요내용\n\n  가. 제정되는 ‘화재안전기술기준’의 적용범위, 효력 및 시행일 등을 정함(안 제1호 일반사항)\n\n  나. 현행 ‘화재안전기준’에서 전부개정된 ‘화재안전성능기준’을 충족하는 상세한 규격, 특정한 수치 및 시험방법 등에 관한 기준을 ‘화재안전기술기준’으로 정함(안 제2호 기술기준)",
+      "diffs": [],
+      "diffSource": "none",
+      "prevSeq": "",
+      "prevVersion": "",
+      "addendum": "1.3 기준의 시행\n1.3.1 이 기준은 2022년 12월 1일부터 시행한다.",
+      "sourceUrl": "https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000216276",
+      "detailVer": 10,
+      "firstSeenAt": "2026.12.19",
+      "originSheet": "법제처 확정",
+      "archivedAt": "2026.12.31",
+      "archiveReason": "새 개정본 반영 또는 최신 목록 갱신으로 이동"
+    },
     {
       "id": "admrul-2100000278596",
       "category": "NFPC",
