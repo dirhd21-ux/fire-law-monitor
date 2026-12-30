@@ -1815,6 +1815,29 @@ def merge_with_archive(
     return final_confirmed, final_building, final_drafts, merged_archive[:MAX_ARCHIVE_ITEMS]
 
 
+def backfill_archived_attachments(archived_items: list[dict], max_items: int = 20) -> None:
+    targets = [
+        it for it in archived_items
+        if it.get("originSheet") == "입법센터 예고"
+        and not it.get("attachments")
+        and "opinion.lawmaking.go.kr/gcom/" in (it.get("sourceUrl") or "")
+    ][:max_items]
+    if not targets:
+        return
+    filled = 0
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        fut_map = {ex.submit(fetch_notice_detail, it["sourceUrl"]): it for it in targets}
+        for fut in as_completed(fut_map):
+            summary_txt, atts = fut.result()
+            it = fut_map[fut]
+            if atts:
+                it["attachments"] = atts
+                filled += 1
+            if summary_txt and (not it.get("summary") or "미확정 단계이므로" in it.get("summary", "")):
+                it["summary"] = summary_txt
+    log(f"[아카이브 첨부파일 보완] 대상 {len(targets)}건 중 {filled}건 채움")
+
+
 def main():
     t_start = time.monotonic()
     now = now_kst()
@@ -1849,6 +1872,8 @@ def main():
         ok_draft_types,
         today_str,
     )
+
+    backfill_archived_attachments(archived_items)
 
     has_fresh_data = bool(new_confirmed) or bool(new_building) or bool(ok_draft_types)
     display_updated_at = (
