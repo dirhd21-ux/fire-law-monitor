@@ -94,11 +94,16 @@ def get_session() -> requests.Session:
 def http_get(
     url: str,
     params: dict | None = None,
-    timeout: tuple[int, int] | int = (6, 15),
-    retries: int = 0,
+    timeout: tuple[int, int] | int = (15, 25),
+    retries: int = 1,
 ) -> requests.Response:
     last_err = None
     sess = get_session()
+    if isinstance(timeout, tuple):
+        timeout = (max(timeout[0], 15), max(timeout[1], 25))
+    else:
+        timeout = max(timeout, 25)
+    retries = max(retries, 1)
     for attempt in range(retries + 1):
         try:
             res = sess.get(url, params=params, timeout=timeout)
@@ -107,7 +112,7 @@ def http_get(
         except Exception as e:
             last_err = e
             if attempt < retries:
-                time.sleep(0.8)
+                time.sleep(1.5)
     raise last_err
 
 
