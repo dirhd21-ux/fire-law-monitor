@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026.12.30 08:01 KST",
-  "lastAttemptAt": "2026.12.30 09:38 KST",
-  "apiStatus": "기존 데이터 유지 (HTTPSConnectionPool(host='www.law.go.kr', port=443): Max retries exceeded with url: /DRF/lawSearch.do?OC=dirhd21&target=law&type=XML&query=%EC%86%8C%EB%B0%A9%EC%8B%9C%EC%84%A4%EA%B3%B5%EC%82%AC%EC%97%85%EB%B2%95+%EC%8B%9C%ED%96%89%EA%B7%9C%EC%B9%99&display=20&sort=efdes (Caused by ConnectTimeoutError(<HTTPSConnection(host='www.law.go.kr', port=443) at 0x7f18e9b47d10>, 'Connection to www.law.go.kr timed out. (connect timeout=6)')))",
+  "updatedAt": "2026.12.30 10:19 KST",
+  "lastAttemptAt": "2026.12.30 10:19 KST",
+  "apiStatus": "OK",
   "confirmedLaws": [
     {
       "id": "law-290451",
@@ -5190,7 +5190,32 @@
       "period": "2026. 11. 12. ~2026. 12. 22.",
       "status": "목록 종료(아카이브)",
       "summary": "가. 건축허가등 동의대상물의 범위에 철도 및 도시철도시설, 터널 포함(안 제7조)\n나. 유사한 소방시설의 상호면제 근거 마련(안 별표5)\n다. 임시소방시설 중 간이소화장치와 유사한 시설을 설치한 것으로 보는 소방시설 등에 ”살수장치“ 추가(안 별표8)\n라. 소방시설등 자체점검 점검인력 배치통보 위반에 대해 초과 기간에 따른 과태료 차수규정 마련(안 별표10)\n마. 기타 해석의 명확화를 위한 일치된 조문 표기 등 모호한 규정 개선(안 별표4)",
-      "attachments": [],
+      "attachments": [
+        {
+          "name": "(규제영향분석서) 소방시설 설치 및 관리에 관한 법률 시행령 일부개정령(안).pdf 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11219530/XZLTQSGM0XV7U6E3599A",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방시설 설치 및 관리에 관한 법률 시행령 일부개정령(안).hwpx 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11219524/6KHK5I8XGBEMUF59573X",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방시설 설치 및 관리에 관한 법률 시행령 일부개정령(안).pdf 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11219526/CG3BXZ2R8X6ZUX26BDE5",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 소방시설 설치 및 관리에 관한 법률 시행령 일부개정령(안).hwpx 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11219532/4US2BF3P12ZB5MLW6AF6",
+          "viewUrl": "",
+          "isComparison": false
+        }
+      ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/89480?cptOfiOrgCd=1661000",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19",
@@ -5206,7 +5231,32 @@
       "period": "2026. 11. 12. ~2026. 12. 22.",
       "status": "목록 종료(아카이브)",
       "summary": "및 주요내용\n소방용품 수집검사 결과 회수·교환·폐기 또는 판매중지 등 행정조치의 기준이 되는 ‘중대한 결함’의 판단 기준을 명확히 하고, 형식승인 및 성능인증 취소 시 분실된 승인서·인증서의 제출 의무를 제외하며, 형식승인(성능인증) 신청 시 심사자가 직접 확인할 수 있는 서류를 간소화하는 등 현행 제도의 운영상 나타난 미비점을 개선·보완하는 한편,\n행정안전부령과 소방청 고시로 이원화되어 있는 성능인증 품목 규정을 행정안전부령으로 일원화하여 법령의 체계성을 제고하고, 제품검사 신청 수량에 따라 검사 수수료를 할인하면서 종전에는 500개를 초과하는 수량에 대해 검사를 신청하는 경우부터 수수료 할인을 적용하던 것을, 앞으로는 101개 이상 500개 이하의 수량에 대해서도 검사 수수료를 3퍼센트 할인하는 등 현행 제도의 운영상 나타난 일부 미비점을 개선ㆍ보완하려는 것임.\n2. 의견제출\n이 개정안에 대해 의견이 있는 기관·단체 또는 개인은 2026년 12월 22일까지 국민참여입법센터(\nhttp://opinion.lawmaking.go.kr\n)를 통하여 온라인으로 의견을 제출하시거나, 다음 사항을 기재한 의견서를 소방청장에게 제출하여 주시기 바랍니다.\n가. 예고 사항에 대한 찬성 또는 반대 의견(반대 시 이유 명시)\n나. 성명(기관ㆍ단체의 경우 기관ㆍ단체명과 대표자명), 주소 및 전화번호\n다. 그 밖의 참고 사항 등\n※ 제출의견 보내실 곳\n- 일반우편 : 세종특별자치시 정부2청사로 13, 313호 소방청 소방산업진흥정책과 (우) 30128\n- 전자우편 : f202504@korea.kr\n4. 그 밖의 사항\n개정안에 대한 자세한 사항은 소방청 소방산업진흥정책과(전화 (044) 205 - 7511)로 문의하여 주시기 바랍니다.\n법령안 관련 자료\n법령안, 규제영향분석서, 참고·설명 자료 다운로드 제공\n법령안\n(법령안) 소방용품의 품질관리 등에 관한 규칙 일부개정령(안).hwpx\n법령안 첨부파일 다운로드\n바로보기\n법령안 바로보기 - 새창팝업열림\n(법령안) 소방용품의 품질관리 등",
-      "attachments": [],
+      "attachments": [
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 소방용품의 품질관리 등에 관한 규칙 일부개정령(안).hwpx 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11222114/VR5BRYZ0QEKQ72WIBDG3",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방용품의 품질관리 등에 관한 규칙 일부개정령(안).hwpx 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11222074/9000ZP197K5MBD06HVMF",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방용품의 품질관리 등에 관한 규칙 일부개정령(안).pdf 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11222076/Y5F9D409UDMD0UCWVDNJ",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 소방용품의 품질관리 등에 관한 규칙 일부개정령(안).hwpx 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11222116/WBVN5K48C785FJYLNQKY",
+          "viewUrl": "",
+          "isComparison": false
+        }
+      ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/89456?cptOfiOrgCd=1661000",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19",
@@ -5222,7 +5272,32 @@
       "period": "2026. 11. 9. ~2026. 12. 21.",
       "status": "목록 종료(아카이브)",
       "summary": "및 주요내용\n「소방공무원법」이 개정(법률 제22069호, 2026. 10. 13. 공포, 2027. 1. 14, 2027. 4. 14. 시행)됨에 따라, 소방청 중앙승진심사위원회의 관할을 소방준감으로의 승진심사로 정비하고, 시·도지사는 통합승진심사를 위해 근무성적, 능력, 인품 및 적성 등을 고려하여 임용직위의 3배수 이내에 해당하는 인원을 우선순위를 정하여 제출하도록 하며, 소방청장은 시·도지사가 추천한 인원을 포함해 승진후보자를 선발하여 임용제청하도록 하는 등 통합승진심사를 위해 법률에서 위임한 사항과 그 시행에 필요한 사항을 정하는 한편,(안 제19조, 제19조의2)\n소방준감 승진을 위해 소방정 계급의 소방공무원에 대해 실시하는 역량평가는 소방청장이 실시하고, 소방령 이하의 소방공무원에 대한 역량평가는 소방청과 시·도지사가가 실시 할 수 있도록 하여 소방공무원의 승진임용·보직관리 및 교육훈련 등 인사관리에 활용하도록 하면서, 이를 위한 역량평가 방법과 그에 필요한 교육과정의 운영 등 역량평가에 관한 「소방공무원법」 개정사항을 구체화하려는 것임.(안 제44조)\n2. 의견제출\n이 개정안에 대해 의견이 있는 기관·단체 또는 개인은 2026년 12월 21일까지 국민참여입법센터\n(\nhttp://opinion.lawmaking.go.kr\n)를 통하여 온라인으로 의견을 제출하시거나, 다음 사항을 기재한\n의견서를 소방청장에게 제출하여 주시기 바랍니다.\n가. 예고 사항에 대한 찬성 또는 반대 의견(반대 시 이유 명시)\n나. 성명(기관·단체의 경우 기관·단체명과 대표자명), 주소 및 전화번호\n다. 그 밖의 참고 사항 등\n※ 제출의견 보내실 곳\n- 일반우편 : 세종특별자치시 정부2청사로 13, 17-3동 (513호)\n- 전자우편 : redeyesun@korea.kr\n- 팩 스 : (044) 205 - 9111\n3. 그 밖의 사항\n개정안에 대한 자세한 사항은 소방청 운영지원과(전화 (044) 205 - 7048, 팩스 (044) 205 - 9111)으로 문의하여 주시기 바랍니",
-      "attachments": [],
+      "attachments": [
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 소방공무원 승진임용 규정 일부개정령(안).hwpx 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11208986/TP53X3VREG76B3UXDJ9B",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방공무원 승진임용 규정 일부개정령(안).hwpx 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11208978/C2M0CCW9O7V7OE56ZJ4E",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방공무원 승진임용 규정 일부개정령(안).pdf 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11208982/5434NZKNI28N777ZZYXQ",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 소방공무원 승진임용 규정 일부개정령(안).hwpx 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11208988/Z4YY4CFMBH3AV70C6SCV",
+          "viewUrl": "",
+          "isComparison": false
+        }
+      ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/89406?cptOfiOrgCd=1661000",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19",
@@ -5238,7 +5313,32 @@
       "period": "2026. 11. 9. ~2026. 12. 21.",
       "status": "목록 종료(아카이브)",
       "summary": "및 주요내용\n각 소방기관 간 인사교류와 정원조정 등 인사행정상 필요한 경우 대통령 또는 소방청장이 임용권을 위임한 경우에도 소방공무원에 대한 전보 및 파견의 임용행위를 할 수 있도록 하는「소방공무원법」이 개정(법룰 제22069호, 2026. 10. 13. 공포, 2027. 1. 14. 시행)됨에 따라, 대통령령에 대통령 또는 소방청장이 임용권을 직접 행사할 수 있는 경우를 개정된 소방공무원법에 따라 전보 및 파견을 실시하거나, 인사교류 및 전입·전출의 원활한 인사발령을 위한 경우, 소방공무원 장기 교육훈련 파견과 소방 해외주재관 선발과 같이 소방청장이 선발하거나 추천하여 임명 또는 임용이 필요한 경우 등으로 구체화하고, 기타 법률 시행에 필요한 내용을 정비하는 한편,(안 제3조)\n소방공무원의 인사교류를 소방청과 시·도 소방기관 간, 시·도 소방기관 상호 간의 계획인사교류와 연고지 배치 및 고충해소를 위한 경우로 체계화 하고, 인사교류자에 대한 인사상 우대와 원 소속기관으로의 복귀 규정을 마련하는 등 현행 제도의 운영상 나타난 미비점을 개선·보완하려는 것임(안 제29조)\n2. 의견제출\n이 개정안에 대해 의견이 있는 기관·단체 또는 개인은 2026년 12월 21일까지 국민참여입법센터\n(\nhttp://opinion.lawmaking.go.kr\n)를 통하여 온라인으로 의견을 제출하시거나, 다음 사항을 기재한\n의견서를 소방청장에게 제출하여 주시기 바랍니다.\n가. 예고 사항에 대한 찬성 또는 반대 의견(반대 시 이유 명시)\n나. 성명(기관·단체의 경우 기관·단체명과 대표자명), 주소 및 전화번호\n다. 그 밖의 참고 사항 등\n※ 제출의견 보내실 곳\n- 일반우편 : 세종특별자치시 정부2청사로 13, 17-3동 (513호)\n- 전자우편 : redeyesun@korea.kr\n- 팩 스 : (044) 205 - 9111\n3. 그 밖의 사항\n개정안에 대한 자세한 사항은 소방청 운영지원과(전화 (044) 205 - 7048, 팩스 (044) 205 - 9111)으로 문의하여 주시기 ",
-      "attachments": [],
+      "attachments": [
+        {
+          "name": "(규제영향분석서 미첨부 확인서) 소방공무원 임용령 일부개정령(안).hwpx 규제영향분석서 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11208968/9IVRT4XD4Q32HKVAKSE0",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방공무원 임용령 일부개정령(안).hwpx 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11208958/WPNHODKPBHMN5D8LBCPE",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(법령안) 소방공무원 임용령 일부개정령(안).pdf 법령안 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11208966/CDCJQ668BBOSVUL9EMEB",
+          "viewUrl": "",
+          "isComparison": false
+        },
+        {
+          "name": "(조문별 제개정 이유서) 소방공무원 임용령 일부개정령(안).hwpx 참고 · 설명자료 첨부파일",
+          "downloadUrl": "https://opinion.lawmaking.go.kr/file/download//11208974/162ANFJZZLRAZVRVKUJ0",
+          "viewUrl": "",
+          "isComparison": false
+        }
+      ],
       "sourceUrl": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/89404?cptOfiOrgCd=1661000",
       "filterVer": 4,
       "firstSeenAt": "2026.12.19",
